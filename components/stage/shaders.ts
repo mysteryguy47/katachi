@@ -377,6 +377,7 @@ uniform float uWork;
 uniform vec4 uTip;
 uniform float uFog;
 uniform float uReach; // how far up the nozzle its own light reaches
+uniform vec2 uCeiling; // where it has to be gone, and how much room it has to fade in: pixels
 out vec4 outColour;
 void main() {
   vec3 n = normalize(vNormal), v = normalize(uEye - vPos);
@@ -401,7 +402,8 @@ void main() {
   // The tube above the nozzle is lost in the dark of the room.
   float shown = mix(1.0, exp(-max(vPos.y - uTip.y - 0.060, 0.0) / uReach), uMetal);
   colour = mix(uNight * 0.9, colour, exp(-length(uEye - vPos) * uFog) * shown);
-  outColour = vec4(present(colour), 1.0);
+  float clear = smoothstep(0.0, uCeiling.y, uCeiling.x - gl_FragCoord.y);
+  outColour = vec4(present(colour), mix(1.0, min(1.0, shown * 6.0) * clear, uMetal));
 }
 `;
 

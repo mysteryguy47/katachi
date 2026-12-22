@@ -1,10 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
 import { HomePage } from "@/components/home/home-page";
 import { CARD_SIZE, cardPath } from "@/lib/form/card";
+import { NIGHT } from "@/lib/site";
 import { sharedName } from "./shared-name";
 
 /** A shared link: the home page, already lit with the name in the address. */
+
+export const viewport: Viewport = { themeColor: NIGHT };
 
 // Each name is drawn the first time someone opens it, then kept.
 export function generateStaticParams() {

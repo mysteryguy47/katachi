@@ -84,6 +84,12 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* While a dark scene is at the top, so is everything around the page: phones
+     colour their own bars with this, and pulling the page down uncovers it. */
+  body:has([data-stage]):not(:has([data-past-stage])) {
+    background: var(--color-night);
+  }
+
   h1,
   h2,
   h3 {

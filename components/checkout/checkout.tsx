@@ -32,8 +32,10 @@ export function Checkout({ open, known }: { open: boolean; known: Known | null }
   }, [soldOut]);
 
   if (buyable.length === 0) {
+    // As tall as the form until we know, so the Back button can return people to
+    // the spot they left. On a slow phone the form comes after the browser has tried.
     return (
-      <div className={cn("mx-auto max-w-7xl px-6 pt-10 sm:px-8 sm:pt-16", !loaded && "min-h-svh opacity-0")}>
+      <div className={cn("mx-auto max-w-7xl px-6 pt-10 sm:px-8 sm:pt-16", !loaded && "min-h-[400svh] opacity-0")}>
         <h1 className={TITLE}>{soldOut ? "Somebody got there first." : "Nothing to check out."}</h1>
         <p role={soldOut ? "alert" : undefined} className="mt-6 max-w-md text-lg leading-relaxed text-ink-soft">
           {soldOut ? "What you chose has sold out. You haven’t been charged." : "Your cart is empty."}

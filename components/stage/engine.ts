@@ -16,6 +16,8 @@ const TAU = Math.PI * 2;
 const FAR_LIGHTS = 900;
 /** How many of the nearest lamps in the field carry a name tag. */
 const TAGS = 16;
+/** The room the nozzle takes to fade out below the words, in CSS pixels. */
+const FADE = 28;
 
 export type Layout = {
   /** Where the lamp stands on screen, in half-screen units from the centre. */
@@ -100,6 +102,9 @@ export class Stage {
   private layout: Layout = { shiftX: 0, shiftY: 0, fill: 0.6, narrow: false, low: false };
   /** Where the lamp stands now, on its way to where the layout wants it. */
   private stand = { shiftX: 0, shiftY: 0, fill: 0.6 };
+  /** Where the words above it end, in CSS pixels from the top, and where they're going to. */
+  private ceiling = 0;
+  private ceilingTo = 0;
 
   // The lamp being shown, easing toward the lamp being asked for.
   private target: Form = formFromName("");
@@ -206,6 +211,12 @@ export class Stage {
     if (!walk || this.options.reducedMotion) {
       this.stand = { shiftX: layout.shiftX, shiftY: layout.shiftY, fill: layout.fill };
     }
+  }
+
+  /** The nozzle never goes above this, so it's never behind anyone's name. */
+  setCeiling(y: number) {
+    this.ceilingTo = y;
+    if (this.options.reducedMotion || !this.last) this.ceiling = y;
   }
 
   resize(width: number, height: number, dpr: number) {
@@ -363,6 +374,7 @@ export class Stage {
     stand.shiftX = approach(stand.shiftX, layout.shiftX, 9, dt);
     stand.shiftY = approach(stand.shiftY, layout.shiftY, 9, dt);
     stand.fill = approach(stand.fill, layout.fill, 9, dt);
+    this.ceiling = approach(this.ceiling, this.ceilingTo, 12, dt);
     this.tilt.x = approach(this.tilt.x, this.tilt.tx, 3, dt);
     this.tilt.y = approach(this.tilt.y, this.tilt.ty, 3, dt);
   }
@@ -468,9 +480,9 @@ export class Stage {
     gl.uniform1f(solid.at("uExposure"), exposure);
     gl.uniform1f(solid.at("uWork"), work);
     gl.uniform1f(solid.at("uFog"), fog);
-    // With the words above the lamp, the tube fades sooner so it never runs behind them.
-    const reach = layout.narrow ? 0.034 * (scrubbed ? 1 : 1 - smoothstep(0, 0.4, tipLift)) : 0.09;
-    gl.uniform1f(solid.at("uReach"), 0.012 + distance * reach);
+    gl.uniform1f(solid.at("uReach"), 0.012 + distance * (layout.narrow ? 0.034 : 0.09));
+    const pixels = this.canvas.height / this.height;
+    gl.uniform2f(solid.at("uCeiling"), this.canvas.height - this.ceiling * pixels, FADE * pixels);
     gl.uniform4f(solid.at("uTip"), tip[0], tip[1], tip[2], heat);
     gl.uniform3f(solid.at("uTint"), 0.030, 0.031, 0.036);
     gl.uniform1f(solid.at("uMetal"), 0);
@@ -484,17 +496,6 @@ export class Stage {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.solid);
       gl.bufferData(gl.ARRAY_BUFFER, crowd.pucks, gl.DYNAMIC_DRAW);
       gl.drawElementsInstanced(gl.TRIANGLES, this.puck.count, gl.UNSIGNED_SHORT, 0, crowd.count);
-    }
-
-    // Nozzle
-    if (scrubbed ? shot.nozzleShown > 0.01 : tipLift < 4 && this.story < 1.2) {
-      gl.uniform3f(solid.at("uTint"), 0.86, 0.56, 0.26);
-      gl.uniform1f(solid.at("uMetal"), 1);
-      gl.uniform1f(solid.at("uScaleRadius"), 0);
-      gl.uniform3f(solid.at("uOffset"), 0, tip[1] + 0.002, 0);
-      this.solidInstances(tip[0], tip[2], 1, 0);
-      gl.bindVertexArray(this.nozzle.vao);
-      gl.drawElementsInstanced(gl.TRIANGLES, this.nozzle.count, gl.UNSIGNED_SHORT, 0, 1);
     }
 
     // The visitor's lamp
@@ -522,12 +523,33 @@ export class Stage {
       gl.drawElementsInstanced(gl.TRIANGLES, this.crowdFar.count, gl.UNSIGNED_INT, 0, crowd.count - crowd.near);
     }
 
+    // The nozzle, once everything it could fade into is there
+    if (scrubbed ? shot.nozzleShown > 0.01 : tipLift < 4 && this.story < 1.2) {
+      gl.useProgram(solid.id);
+      gl.uniform3f(solid.at("uTint"), 0.86, 0.56, 0.26);
+      gl.uniform1f(solid.at("uMetal"), 1);
+      gl.uniform1f(solid.at("uScaleRadius"), 0);
+      gl.uniform3f(solid.at("uOffset"), 0, tip[1] + 0.002, 0);
+      this.solidInstances(tip[0], tip[2], 1, 0);
+      gl.bindVertexArray(this.nozzle.vao);
+      // Only its depth first, or its far side would show through the near one.
+      gl.colorMask(false, false, false, false);
+      gl.drawElementsInstanced(gl.TRIANGLES, this.nozzle.count, gl.UNSIGNED_SHORT, 0, 1);
+      gl.colorMask(true, true, true, true);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawElementsInstanced(gl.TRIANGLES, this.nozzle.count, gl.UNSIGNED_SHORT, 0, 1);
+      gl.disable(gl.BLEND);
+    }
+
     // Light that hangs in the air
     gl.depthMask(false);
     if (crowd && crowdLight > 0.001) this.drawSprites(viewProj, right, up, eye, fog, "far");
     gl.disable(gl.DEPTH_TEST);
     if (crowd && crowdLight > 0.001) this.drawSprites(viewProj, right, up, eye, fog, "halo");
-    if (heat > 0.01) this.drawTip(viewProj, right, up, eye, tip, heat, distance);
+    const tipY = (0.5 - project(viewProj, tip).y * 0.5) * this.height;
+    const glow = heat * smoothstep(0, FADE, tipY - this.ceiling);
+    if (glow > 0.01) this.drawTip(viewProj, right, up, eye, tip, glow, distance);
     gl.bindVertexArray(null);
 
     this.report(viewProj, eye, target, light, fraction, crowdLight);
@@ -641,12 +663,12 @@ export class Stage {
     gl.disable(gl.BLEND);
   }
 
-  private drawTip(vp: Mat4, right: Vec3, up: Vec3, eye: Vec3, tip: Vec3, heat: number, distance: number) {
+  private drawTip(vp: Mat4, right: Vec3, up: Vec3, eye: Vec3, tip: Vec3, glow: number, distance: number) {
     const { gl } = this;
     this.beginSprites(vp, right, up, eye, 0, 0, 60);
     const size = 0.035 + distance * 0.032;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.tip);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([tip[0], tip[1], tip[2], size, 1.0, 0.62, 0.30, heat * 0.85]), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([tip[0], tip[1], tip[2], size, 1.0, 0.62, 0.30, glow * 0.85]), gl.DYNAMIC_DRAW);
     this.pointSprites(this.buffers.tip);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
     gl.disable(gl.BLEND);

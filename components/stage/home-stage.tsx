@@ -307,7 +307,7 @@ export function HomeStage({ initialName }: { initialName?: string }) {
         </Words>
       </Chapter>
 
-      <Chapter from={2} to={3} className="h-[270svh]">
+      <Chapter from={2} to={3} late className="h-[270svh]">
         <Words high title={`One line, ${about.lineMetres}\u00a0metres\u00a0long.`}>
           Nothing is cut and nothing is glued. The printer draws the whole wall in a single thread
           0.2&nbsp;mm thick, about two sheets of paper, and climbs {about.layers} layers to the rim.
@@ -375,7 +375,7 @@ function Chapter({
 function Words({ title, high, children }: { title: string; high?: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("flex h-full flex-col justify-start pt-[13svh]", high ? "wide:pt-[max(5.25rem,17svh)] low:pt-[4.75rem]" : "wide:justify-center wide:pt-0")}>
-      <div className="max-w-md wide:w-[42%] wide:max-w-lg">
+      <div data-words className="max-w-md wide:w-[42%] wide:max-w-lg">
         <h2 className="font-display text-[clamp(2rem,8vw,2.75rem)] leading-[1.12] wide:text-[clamp(1.85rem,min(4.4vw,8.5svh),3.5rem)]">
           {title}
         </h2>

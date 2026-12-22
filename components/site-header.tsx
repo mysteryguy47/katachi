@@ -41,6 +41,12 @@ export function SiteHeader() {
     };
   }, [pathname]);
 
+  // And have the phone's own bar follow what's around the page (see globals.css).
+  useEffect(() => {
+    const around = getComputedStyle(document.body).backgroundColor;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", around);
+  }, [pathname, pastStage]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {

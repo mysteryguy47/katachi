@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Kalam, Playfair_Display, Playfair_Display_SC } from "next/font/google";
-import { SITE } from "@/lib/site";
+import { PAPER, SITE } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -47,9 +47,8 @@ export const metadata: Metadata = {
     "Katachi prints lamps in India, one at a time. Type a name and watch it become a lamp.",
 };
 
-export const viewport: Viewport = {
-  themeColor: "#02040d",
-};
+// A phone's own bar continues the page. Pages that open on a night scene say so.
+export const viewport: Viewport = { themeColor: PAPER };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -57,8 +56,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${playfair.variable} ${playfairCaps.variable} ${playfairCapsLight.variable} ${kalam.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-paper text-ink">
-        {children}
+      <body className="flex min-h-full flex-col">
+        {/* The page's own sheet of paper, so that what's around it can be dark (see globals.css). */}
+        <div className="flex flex-1 flex-col bg-paper">{children}</div>
       </body>
     </html>
   );

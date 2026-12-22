@@ -51,19 +51,32 @@ export function measureLayout(
   };
 }
 
-type Chapter = { inner: HTMLElement; top: number; hold: number; from: number; to: number; late: boolean };
+type Chapter = {
+  inner: HTMLElement;
+  top: number;
+  hold: number;
+  from: number;
+  to: number;
+  late: boolean;
+  /** How far down the screen its words end, once it's pinned. */
+  foot: number;
+};
 
 /** Reads the story off the scroll, and brings each chapter's words in and out. */
 export class Chapters {
   private list: Chapter[] = [];
   private screen = 1;
+  /** How far down the screen the words above the lamp reach now. None beside it do. */
+  foot = 0;
 
   constructor(private root: HTMLElement) {}
 
-  measure() {
+  /** `opening`: which of the first words will end them, and how far they've still to climb. */
+  measure(opening?: { last: Element; climb: number }) {
     this.screen = window.innerHeight;
-    this.list = Array.from(this.root.querySelectorAll<HTMLElement>("[data-chapter]"), (el) => {
+    this.list = Array.from(this.root.querySelectorAll<HTMLElement>("[data-chapter]"), (el, i) => {
       const inner = el.firstElementChild as HTMLElement;
+      const { last, climb } = (i === 0 && opening) || { last: el.querySelector("[data-words]"), climb: 0 };
       return {
         inner,
         top: el.offsetTop,
@@ -71,6 +84,7 @@ export class Chapters {
         from: Number(el.dataset.from),
         to: Number(el.dataset.to),
         late: el.hasAttribute("data-late"),
+        foot: last ? last.getBoundingClientRect().bottom - inner.getBoundingClientRect().top - climb : 0,
       };
     });
   }
@@ -80,6 +94,7 @@ export class Chapters {
     const { list, screen } = this;
     const y = -this.root.getBoundingClientRect().top;
     let story = list[0]?.from ?? 0;
+    this.foot = 0;
     list.forEach((chapter, i) => {
       const end = chapter.top + chapter.hold;
       const next = list[i + 1];
@@ -91,9 +106,13 @@ export class Chapters {
             : chapter.to;
       }
       // Each chapter's words settle in as it arrives and clear before the next.
-      const arrive = i === 0 ? 1 : smoothstep(chapter.late ? 0.84 : 0.5, 0.99, (y - (chapter.top - screen)) / screen);
+      // Where they have to rise past the lamp, they wait until they have.
+      const arrive = i === 0 ? 1 : smoothstep(narrow || chapter.late ? 0.84 : 0.5, 0.99, (y - (chapter.top - screen)) / screen);
       const leave = narrow ? smoothstep(0, 0.075, (y - end) / screen) : smoothstep(0.02, 0.2, (y - end) / screen);
-      chapter.inner.style.opacity = String(Math.round(arrive * (1 - leave) * 100) / 100);
+      const shown = Math.round(arrive * (1 - leave) * 100) / 100;
+      chapter.inner.style.opacity = String(shown);
+      const place = Math.max(0, chapter.top - y) + Math.min(0, end - y);
+      if (narrow) this.foot = Math.max(this.foot, shown * (place + chapter.foot));
     });
     return story;
   }

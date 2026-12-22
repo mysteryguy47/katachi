@@ -54,6 +54,7 @@ export async function mountStage(
 
   const chapters = new Chapters(root);
   let narrow = false;
+  let named = false;
   let size = "";
 
   const measure = () => {
@@ -70,7 +71,9 @@ export async function mountStage(
     const now = `${box.width}x${box.height}`;
     stage.setLayout(layout, size === now);
     size = now;
-    chapters.measure();
+    // The line under a name makes way for its lamp while a keyboard is up.
+    const last = (layout.lift > 0 && named && words.querySelector("input")) || words;
+    chapters.measure({ last, climb: layout.lift + parseFloat(getComputedStyle(words).marginTop) });
     scroll();
   };
 
@@ -78,6 +81,7 @@ export async function mountStage(
     const story = chapters.read(narrow);
     // With reduced motion the camera cuts between chapters instead of moving.
     stage.setStory(options.reducedMotion ? STILLS[Math.round(clamp(story, 0, 6))] : story);
+    stage.setCeiling(chapters.foot);
     options.onStory(story);
   };
 
@@ -134,7 +138,12 @@ export async function mountStage(
   measure();
 
   return {
-    setName: (name, how) => stage.setName(name, how),
+    setName: (name, how) => {
+      stage.setName(name, how);
+      if (named === Boolean(name)) return;
+      named = Boolean(name);
+      measure();
+    },
     setStill: (still) => stage.setStill(still),
     dispose: () => {
       observer.disconnect();

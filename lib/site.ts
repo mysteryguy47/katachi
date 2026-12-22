@@ -15,3 +15,7 @@ export const SITE = {
    */
   gstin: process.env.NEXT_PUBLIC_GSTIN || "",
 } as const;
+
+/** The paper and night of globals.css, for what a browser colours itself. */
+export const PAPER = "#f7f7f3";
+export const NIGHT = "#02040d";

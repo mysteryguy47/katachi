@@ -21,7 +21,7 @@ export default function CartPage() {
 
   if (lines.length === 0) {
     return (
-      <div className={cn("mx-auto max-w-7xl px-6 pt-10 sm:px-8 sm:pt-16", !loaded && "min-h-svh opacity-0")}>
+      <div className={cn("mx-auto max-w-7xl px-6 pt-10 sm:px-8 sm:pt-16", !loaded && "min-h-[400svh] opacity-0")}>
         <h1 className={TITLE}>Nothing in here yet.</h1>
         <p className="mt-6 max-w-md text-lg leading-relaxed text-ink-soft">Lamps you choose will wait for you here.</p>
         <ButtonLink href="/products" size="lg" className="mt-9">
