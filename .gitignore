@@ -40,3 +40,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local-only working files (test credentials, pending cleanups)
+.local/
+
+# Designers' licensed 3D files — this repo is public, never commit them
+/3d/
+*.stl
+*.3mf
+*.gcode

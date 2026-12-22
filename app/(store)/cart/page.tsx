@@ -1,104 +1,105 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
-import { Minus, Plus, X } from "lucide-react";
+import { X } from "lucide-react";
+import { useUnfinishedOrder } from "@/components/checkout/use-unfinished-order";
 import { ProductVisual } from "@/components/product-visual";
-import { Button, ButtonLink } from "@/components/ui/button";
-import { useCart } from "@/lib/cart-context";
-import { formatINR } from "@/lib/utils";
+import { ButtonLink } from "@/components/ui/button";
+import { Stepper } from "@/components/ui/stepper";
+import { useCart } from "@/lib/cart";
+import { SITE } from "@/lib/site";
+import type { CartLine } from "@/lib/types";
+import { cn, formatINR } from "@/lib/utils";
+
+const TITLE = "font-display text-[clamp(2.5rem,10vw,4.5rem)] leading-[1.08]";
 
 export default function CartPage() {
-  const { lines, subtotalPaise, setQty, removeItem } = useCart();
+  const { loaded, lines, buyable, subtotalPaise, setQty, removeItem, refresh } = useCart();
+  useUnfinishedOrder();
+  useEffect(() => void refresh(), [refresh]);
 
   if (lines.length === 0) {
     return (
-      <div className="mx-auto flex max-w-xl flex-col items-center px-6 py-32 text-center">
-        <h1 className="font-display text-3xl text-ink">Your cart is empty</h1>
-        <p className="mt-3 text-ink-soft">
-          Explore the collection and find something to bring light to a room.
-        </p>
-        <ButtonLink href="/products?category=lamps" size="lg" className="mt-8">
-          Shop Lamps
+      <div className={cn("mx-auto max-w-7xl px-6 pt-10 sm:px-8 sm:pt-16", !loaded && "min-h-svh opacity-0")}>
+        <h1 className={TITLE}>Nothing in here yet.</h1>
+        <p className="mt-6 max-w-md text-lg leading-relaxed text-ink-soft">Lamps you choose will wait for you here.</p>
+        <ButtonLink href="/products" size="lg" className="mt-9">
+          See our lamps
         </ButtonLink>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-16 sm:px-8">
-      <h1 className="font-display text-3xl text-ink sm:text-4xl">Your Cart</h1>
-
-      <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_320px]">
-        <ul className="divide-y divide-line-soft border-y border-line-soft">
+    <div className="mx-auto max-w-7xl px-6 pt-10 sm:px-8 sm:pt-16">
+      <h1 className={TITLE}>Your cart.</h1>
+      <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_22rem] lg:gap-16">
+        <ul className="divide-y divide-line border-y border-line">
           {lines.map((line) => (
-            <li key={line.productId} className="flex gap-5 py-6">
-              <Link href={`/products/${line.slug}`} className="shrink-0">
-                <ProductVisual
-                  {...line.image}
-                  className="h-24 w-24"
-                />
-              </Link>
-              <div className="flex flex-1 flex-col justify-between">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <Link
-                      href={`/products/${line.slug}`}
-                      className="text-[15px] font-medium text-ink hover:underline"
-                    >
-                      {line.name}
-                    </Link>
-                    <p className="mt-1 text-sm text-ink-faint">
-                      {formatINR(line.pricePaise)}
-                    </p>
-                  </div>
-                  <button
-                    aria-label={`Remove ${line.name}`}
-                    onClick={() => removeItem(line.productId)}
-                    className="text-ink-faint hover:text-ink"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="flex items-center rounded-full border border-line w-fit">
-                  <button
-                    aria-label="Decrease quantity"
-                    onClick={() => setQty(line.productId, line.qty - 1)}
-                    className="flex h-9 w-9 items-center justify-center text-ink-soft hover:text-ink"
-                  >
-                    <Minus className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="w-6 text-center text-sm font-medium">
-                    {line.qty}
-                  </span>
-                  <button
-                    aria-label="Increase quantity"
-                    onClick={() => setQty(line.productId, line.qty + 1)}
-                    className="flex h-9 w-9 items-center justify-center text-ink-soft hover:text-ink"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            </li>
+            <Line key={line.productId} line={line} setQty={setQty} removeItem={removeItem} />
           ))}
         </ul>
 
-        <div className="h-fit rounded-[var(--radius-card)] bg-paper-soft p-6">
-          <h2 className="text-sm font-semibold tracking-wide text-ink">
-            Order Summary
-          </h2>
-          <div className="mt-4 flex justify-between text-sm text-ink-soft">
-            <span>Subtotal</span>
-            <span className="text-ink">{formatINR(subtotalPaise)}</span>
+        <div className="h-fit lg:sticky lg:top-26">
+          <div className="flex items-baseline justify-between">
+            <span className="text-ink-soft">Total</span>
+            <span className="font-display text-3xl">{formatINR(subtotalPaise)}</span>
           </div>
-          <p className="mt-2 text-xs text-ink-faint">
-            Shipping and taxes calculated at checkout.
+          <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+            Delivery is free, anywhere in India.{SITE.gstin && " Prices include GST."}
           </p>
-          <ButtonLink href="/checkout" size="lg" className="mt-6 w-full">
-            Checkout
-          </ButtonLink>
+          {buyable.length > 0 && (
+            <ButtonLink href="/checkout" size="lg" className="mt-7 w-full">
+              Check out
+            </ButtonLink>
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+function Line({
+  line, setQty, removeItem,
+}: {
+  line: CartLine;
+  setQty: (productId: string, qty: number) => void;
+  removeItem: (productId: string) => void;
+}) {
+  const soldOut = line.available === 0;
+  return (
+    <li className="flex gap-4 py-6 sm:gap-6">
+      <Link href={`/products/${line.slug}`} className="shrink-0" tabIndex={-1} aria-hidden>
+        <ProductVisual image={line.image} name={line.name} sizes="128px" className={cn("h-32 w-26 sm:h-40 sm:w-32", soldOut && "opacity-50")} />
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <Link href={`/products/${line.slug}`} className="break-words font-display text-xl leading-tight hover:underline sm:text-2xl">
+              {line.name}
+            </Link>
+            <p className="mt-1 text-sm text-ink-soft">{formatINR(line.pricePaise)} each</p>
+            {line.note && <p className="mt-1 text-sm text-ink">{line.note}</p>}
+          </div>
+          <button
+            type="button"
+            aria-label={`Remove ${line.name}`}
+            onClick={() => removeItem(line.productId)}
+            className="-mr-3 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:text-ink"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        {soldOut ? (
+          <p className="text-[15px]">Sold out for now, so it isn&rsquo;t counted.</p>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Stepper value={line.qty} max={line.available} onChange={(qty) => setQty(line.productId, qty)} label={`How many ${line.name}`} />
+            <span className="font-medium">{formatINR(line.pricePaise * line.qty)}</span>
+          </div>
+        )}
+      </div>
+    </li>
   );
 }

@@ -1,15 +1,11 @@
 export type ProductCategory = "lamps" | "desks";
+export type ProductSort = "featured" | "newest" | "price-asc" | "price-desc";
 
-// `url` is a real product photo/video; when absent, ProductVisual falls
-// back to the tone gradient + label so the catalog never shows a broken
-// image. The first item in a product's `images` array is its cover.
-export type ProductImage = {
-  url?: string;
-  alt?: string;
-  type?: "image" | "video";
-  tone: [string, string];
-  label: string;
-};
+/** The most of one piece a single order can hold. */
+export const MAX_QTY = 9;
+
+/** A photo or video of a product. The first photo is its cover. */
+export type ProductImage = { url: string; alt?: string; type?: "image" | "video" };
 
 export type DimensionUnit = "mm" | "cm" | "in";
 export type WeightUnit = "g" | "kg";
@@ -46,10 +42,12 @@ export type Product = {
   dimensions: ProductDimensions;
   weight: ProductWeight;
   packagingIncludes: PackagingItem[];
-  leadTimeDays: number;
-  inStock: boolean;
-  isNew?: boolean;
+  /** How many can be ordered at once: 0 when sold out, never more than MAX_QTY. */
+  available: number;
+  isNew: boolean;
   images: ProductImage[];
+  /** The pictures are our drawings of it, because there are no photos yet. */
+  isDrawn: boolean;
 };
 
 export type CartLine = {
@@ -57,6 +55,11 @@ export type CartLine = {
   slug: string;
   name: string;
   pricePaise: number;
-  image: ProductImage;
+  gstRate: number;
+  image?: ProductImage;
+  /** What the shop last said it could send. 0 means sold out. */
+  available: number;
   qty: number;
+  /** What changed since it was put in, if anything did. */
+  note?: string;
 };

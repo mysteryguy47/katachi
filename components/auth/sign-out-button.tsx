@@ -1,24 +1,28 @@
 "use client";
 
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
-import { useAuth } from "@/lib/auth-context";
+import { sessionChanged } from "@/lib/auth/use-signed-in";
+import { cn } from "@/lib/utils";
 
-export function SignOutButton({ redirectTo = "/admin/login" }: { redirectTo?: string }) {
+export function SignOutButton({ redirectTo = "/", className }: { redirectTo?: string; className?: string }) {
   const router = useRouter();
-  const { signOut } = useAuth();
-
+  const [leaving, startLeaving] = useTransition();
   return (
     <button
-      onClick={async () => {
-        await signOut();
-        router.push(redirectTo);
-        router.refresh();
-      }}
-      className="flex items-center gap-2 text-sm text-ink-faint hover:text-ink"
+      type="button"
+      disabled={leaving}
+      className={cn("tap text-[15px] text-ink-soft underline underline-offset-4 hover:text-ink", className)}
+      onClick={() =>
+        startLeaving(async () => {
+          await fetch("/api/auth/session", { method: "DELETE" });
+          sessionChanged();
+          router.replace(redirectTo);
+          router.refresh();
+        })
+      }
     >
-      <LogOut className="h-4 w-4" />
-      Sign out
+      {leaving ? "Signing out…" : "Sign out"}
     </button>
   );
 }

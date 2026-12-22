@@ -1,57 +1,55 @@
 "use client";
 
 import { useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { useCart } from "@/lib/cart-context";
+import { Stepper } from "@/components/ui/stepper";
+import { useCart } from "@/lib/cart";
 import type { Product } from "@/lib/types";
 
 export function AddToCartButton({ product }: { product: Product }) {
-  const { addItem } = useCart();
+  const { lines, addItem } = useCart();
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
 
-  if (!product.inStock) {
+  const inCart = lines.find((line) => line.productId === product.id)?.qty ?? 0;
+  const room = product.available - inCart;
+
+  if (product.available === 0) {
     return (
       <Button size="lg" disabled className="w-full">
-        Sold Out
+        Sold out
       </Button>
     );
   }
 
   return (
-    <div className="flex items-center gap-4">
-      <div className="flex items-center rounded-full border border-line">
-        <button
-          type="button"
-          aria-label="Decrease quantity"
-          onClick={() => setQty((q) => Math.max(1, q - 1))}
-          className="flex h-11 w-11 items-center justify-center text-ink-soft hover:text-ink"
+    <div>
+      <div className="flex items-center gap-4">
+        <Stepper value={Math.min(qty, Math.max(room, 1))} max={Math.max(room, 1)} onChange={setQty} label={`How many ${product.name}`} />
+        <Button
+          size="lg"
+          className="flex-1"
+          disabled={room <= 0}
+          onClick={() => {
+            addItem(product, Math.min(qty, room));
+            setQty(1);
+            setAdded(true);
+          }}
         >
-          <Minus className="h-4 w-4" />
-        </button>
-        <span className="w-6 text-center text-sm font-medium">{qty}</span>
-        <button
-          type="button"
-          aria-label="Increase quantity"
-          onClick={() => setQty((q) => Math.min(9, q + 1))}
-          className="flex h-11 w-11 items-center justify-center text-ink-soft hover:text-ink"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
+          {added && room > 0 ? "Add another" : "Add to cart"}
+        </Button>
       </div>
-      <Button
-        size="lg"
-        className="flex-1"
-        onClick={() => {
-          addItem(product, qty);
-          setAdded(true);
-          setQty(1);
-          setTimeout(() => setAdded(false), 1800);
-        }}
-      >
-        {added ? "Added ✓" : "Add to Cart"}
-      </Button>
+      <p role="status" className="mt-4 min-h-6 text-[15px] text-ink-soft">
+        {inCart > 0 && (
+          <>
+            {room > 0 ? `${inCart} in your cart. ` : `${inCart} in your cart, which is all we can send right now. `}
+            <Link href="/cart" className="text-ink underline underline-offset-4 hover:text-navy-700">
+              Go to your cart
+            </Link>
+          </>
+        )}
+      </p>
     </div>
   );
 }

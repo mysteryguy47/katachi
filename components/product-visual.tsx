@@ -1,81 +1,45 @@
 import Image from "next/image";
+import { Kanji } from "@/components/logo";
+import type { ProductImage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/**
- * Renders a real product photo when `url` is provided. Otherwise falls back
- * to a soft two-tone gradient with a warm glow, so the catalog reads as
- * intentional rather than broken while photography is pending.
- */
+/** A product's photo or video. Without one, a quiet card with our mark on it. */
 export function ProductVisual({
-  url,
-  alt,
-  type = "image",
-  tone,
-  label,
-  className,
+  image, name, sizes = "(min-width: 1024px) 40vw, 90vw", priority, className,
 }: {
-  url?: string;
-  alt?: string;
-  type?: "image" | "video";
-  tone: [string, string];
-  label: string;
+  image?: ProductImage;
+  name: string;
+  sizes?: string;
+  /** Load straight away: it's on screen when the page opens. */
+  priority?: boolean;
   className?: string;
 }) {
-  if (url && type === "video") {
+  const box = cn("relative overflow-hidden rounded-card bg-paper-soft", className);
+
+  if (image?.type === "video") {
     return (
-      <div
-        className={cn(
-          "relative overflow-hidden rounded-[var(--radius-card)] bg-paper-soft",
-          className,
-        )}
-      >
-        <video
-          src={url}
-          controls
-          playsInline
-          className="h-full w-full object-cover"
-        />
+      <div className={box}>
+        <video src={`${image.url}#t=0.001`} controls playsInline preload="metadata" aria-label={image.alt || name} className="h-full w-full object-cover" />
       </div>
     );
   }
-
-  if (url) {
+  if (image) {
     return (
-      <div
-        className={cn(
-          "relative overflow-hidden rounded-[var(--radius-card)] bg-paper-soft",
-          className,
-        )}
-      >
+      <div className={box}>
         <Image
-          src={url}
-          alt={alt || label}
+          src={image.url}
+          alt={image.alt || name}
           fill
-          sizes="(min-width: 1024px) 40vw, 90vw"
+          sizes={sizes}
+          loading={priority ? "eager" : "lazy"}
           className="object-cover"
         />
       </div>
     );
   }
-
   return (
-    <div
-      className={cn(
-        "relative flex items-center justify-center overflow-hidden rounded-[var(--radius-card)]",
-        className,
-      )}
-      style={{
-        background: `linear-gradient(155deg, ${tone[0]} 0%, ${tone[1]} 100%)`,
-      }}
-    >
-      <div
-        aria-hidden
-        className="absolute h-2/3 w-2/3 rounded-full opacity-40 blur-3xl"
-        style={{ background: "radial-gradient(circle, #fff8e8, transparent 70%)" }}
-      />
-      <span className="relative font-display text-sm tracking-[0.3em] text-white/80">
-        {label.toUpperCase()}
-      </span>
+    <div role="img" aria-label={`${name}, photo coming`} className={cn(box, "flex items-center justify-center")}>
+      <Kanji className="w-1/4 text-ink/20" />
     </div>
   );
 }

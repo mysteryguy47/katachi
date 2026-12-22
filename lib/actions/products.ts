@@ -1,254 +1,125 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { eq, inArray, like, sql } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
-import { products } from "@/lib/db/schema";
 import { getBlobToken } from "@/lib/blob/token";
+import { db } from "@/lib/db";
+import { orderItems, products } from "@/lib/db/schema";
+import { newProductSchema, productSchema, shelfSchema, type ProductDraft } from "@/lib/products/input";
+import { change, Refusal, type Result } from "./change";
 
-export type ProductActionState = { ok: boolean; message: string };
+const id = z.uuid();
+const GONE = "This product isn’t here any more. It may have been deleted in another tab.";
 
-const DEFAULT_TONE: [string, string] = ["#143a6b", "#0a1730"];
+function parse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
+  const result = schema.safeParse(value);
+  // The form checks the same rules first, so this is rarely seen.
+  if (!result.success) throw new Refusal(result.error.issues[0].message);
+  return result.data;
+}
 
-const mediaItemSchema = z.object({
-  url: z.string(),
-  type: z.enum(["image", "video"]),
-  alt: z.string().optional(),
+const toRow = ({ price, oldPrice, ...details }: z.output<typeof productSchema>) => ({
+  ...details,
+  pricePaise: price * 100,
+  compareAtPaise: oldPrice ? oldPrice * 100 : null,
 });
 
-const dimensionsSchema = z.object({
-  length: z.coerce.number().min(0),
-  breadth: z.coerce.number().min(0),
-  height: z.coerce.number().min(0),
-  unit: z.enum(["mm", "cm", "in"]),
-});
+export async function addProduct(draft: ProductDraft) {
+  return change(async () => {
+    const { stockQty, isActive, ...details } = parse(newProductSchema, draft);
+    const [added] = await db
+      .insert(products)
+      .values({ ...toRow(details), slug: await freeSlug(details.name), stockQty, isActive })
+      .returning({ id: products.id });
+    return added;
+  });
+}
 
-const weightSchema = z.object({
-  value: z.coerce.number().min(0),
-  unit: z.enum(["g", "kg"]),
-});
+/** Saves what a product says, never its stock, which may have sold meanwhile. */
+export async function updateProduct(productId: string, draft: ProductDraft, discarded: string[]): Promise<Result> {
+  return change(async () => {
+    const [before] = await db.select({ images: products.images }).from(products).where(eq(products.id, parse(id, productId)));
+    if (!before) throw new Refusal(GONE);
+    const row = toRow(parse(productSchema, draft));
+    await db.update(products).set({ ...row, updatedAt: new Date() }).where(eq(products.id, productId));
+    const kept = new Set(row.images.map((image) => image.url));
+    removeFiles([...before.images.map((image) => image.url), ...discarded].filter((url) => !kept.has(url)));
+  });
+}
 
-const packagingItemSchema = z.object({
-  item: z.string().min(1),
-  qty: z.coerce.number().int().min(1),
-});
+/**
+ * Adds to a product's stock, or takes away. A difference rather than a new
+ * number, so a sale that happens at the same moment still counts.
+ */
+export async function changeStock(productId: string, by: number): Promise<Result> {
+  return change(async () => {
+    parse(id, productId);
+    parse(z.number().int().min(-20_000).max(20_000), by);
+    const changed = await db
+      .update(products)
+      // Taking away stops at zero, unless it's below that already.
+      .set({ stockQty: sql`greatest(${products.stockQty} + ${by}, least(${products.stockQty}, 0))`, updatedAt: new Date() })
+      .where(eq(products.id, productId))
+      .returning({ id: products.id });
+    if (changed.length === 0) throw new Refusal(GONE);
+  });
+}
 
-const productSchema = z.object({
-  name: z.string().min(2, "Enter a product name"),
-  category: z.enum(["lamps", "desks"]),
-  tagline: z.string().min(2, "Enter a tagline"),
-  description: z.string().min(2, "Enter a description"),
-  priceRupees: z.coerce.number().min(0, "Enter a valid price"),
-  compareAtPriceRupees: z.coerce.number().min(0).optional(),
-  hsnCode: z.string().min(1, "Enter an HSN code"),
-  gstRate: z.coerce.number().min(0).max(100),
-  material: z.string().min(1, "Enter a material"),
-  dimensions: dimensionsSchema,
-  weight: weightSchema,
-  packagingIncludes: z.array(packagingItemSchema),
-  stockQty: z.coerce.number().int().min(0),
-  media: z.array(mediaItemSchema).max(10, "Up to 10 photos/videos").optional(),
-});
+export async function setShown(productId: string, shown: boolean): Promise<Result> {
+  return change(async () => {
+    const changed = await db
+      .update(products)
+      .set({ isActive: parse(shelfSchema.shape.isActive, shown), updatedAt: new Date() })
+      .where(eq(products.id, parse(id, productId)))
+      .returning({ id: products.id });
+    if (changed.length === 0) throw new Refusal(GONE);
+  });
+}
 
-async function deleteBlobUrls(urls: string[]) {
+/** Past orders keep the name, price and photo of what was bought. */
+export async function deleteProduct(productId: string): Promise<Result> {
+  const result = await change(async () => {
+    const [gone] = await db.delete(products).where(eq(products.id, parse(id, productId))).returning({ images: products.images });
+    if (gone) removeFiles(gone.images.map((image) => image.url));
+  });
+  if (result.ok) redirect("/admin/products");
+  return result;
+}
+
+/* ------------------------------------------------------------------- parts */
+
+/** "Black Hole" → "black-hole", or "black-hole-2" if that's taken. */
+async function freeSlug(name: string) {
+  const base =
+    name
+      .normalize("NFKD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "piece"; // a name in another alphabet
+  const rows = await db.select({ slug: products.slug }).from(products).where(like(products.slug, `${base}%`));
+  const taken = new Set(rows.map((row) => row.slug));
+  let slug = base;
+  for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+  return slug;
+}
+
+/** Deletes photos nothing shows any more, once the owner has their answer. */
+function removeFiles(urls: string[]) {
   const token = getBlobToken();
-  const blobUrls = urls.filter((u) => u && u.includes(".blob.vercel-storage.com"));
-  if (blobUrls.length === 0 || !token) return;
-
-  const { del } = await import("@vercel/blob");
-  await Promise.allSettled(blobUrls.map((u) => del(u, { token })));
-}
-
-function slugify(name: string) {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
-function parseJson(formData: FormData, key: string): unknown {
-  const raw = formData.get(key);
-  if (!raw) return undefined;
-  try {
-    return JSON.parse(String(raw));
-  } catch {
-    return undefined;
-  }
-}
-
-function parseForm(formData: FormData) {
-  const compareAtRaw = formData.get("compareAtPriceRupees");
-
-  return productSchema.safeParse({
-    name: formData.get("name"),
-    category: formData.get("category"),
-    tagline: formData.get("tagline"),
-    description: formData.get("description"),
-    priceRupees: formData.get("priceRupees"),
-    compareAtPriceRupees: compareAtRaw ? compareAtRaw : undefined,
-    hsnCode: formData.get("hsnCode"),
-    gstRate: formData.get("gstRate"),
-    material: formData.get("material"),
-    dimensions: {
-      length: formData.get("dimensionsLength"),
-      breadth: formData.get("dimensionsBreadth"),
-      height: formData.get("dimensionsHeight"),
-      unit: formData.get("dimensionsUnit"),
-    },
-    weight: {
-      value: formData.get("weightValue"),
-      unit: formData.get("weightUnit"),
-    },
-    packagingIncludes: parseJson(formData, "packagingIncludes") ?? [],
-    stockQty: formData.get("stockQty"),
-    media: parseJson(formData, "media"),
+  const ours = urls.filter((url) => URL.canParse(url) && new URL(url).hostname.endsWith(".blob.vercel-storage.com"));
+  if (!token || ours.length === 0) return;
+  after(async () => {
+    try {
+      const inOrders = await db.select({ url: orderItems.imageUrl }).from(orderItems).where(inArray(orderItems.imageUrl, ours));
+      const unused = ours.filter((url) => !inOrders.some((row) => row.url === url));
+      if (unused.length === 0) return;
+      const { del } = await import("@vercel/blob");
+      await del(unused, { token });
+    } catch (error) {
+      console.error("Couldn't delete old photos:", ours, error);
+    }
   });
-}
-
-function parseRemovedMedia(formData: FormData): string[] {
-  const raw = formData.get("removedMedia");
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(String(raw));
-    return Array.isArray(parsed) ? parsed.filter((u) => typeof u === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function toImagesField(
-  media: { url: string; type: "image" | "video"; alt?: string }[] | undefined,
-  fallbackLabel: string,
-) {
-  if (media && media.length > 0) {
-    return media.map((m) => ({
-      url: m.url,
-      alt: m.alt || fallbackLabel,
-      type: m.type,
-      tone: DEFAULT_TONE,
-      label: fallbackLabel.slice(0, 12),
-    }));
-  }
-  return [{ tone: DEFAULT_TONE, label: fallbackLabel.slice(0, 12) }];
-}
-
-export async function createProduct(
-  _prev: ProductActionState,
-  formData: FormData,
-): Promise<ProductActionState> {
-  if (!process.env.DATABASE_URL) {
-    return { ok: false, message: "DATABASE_URL is not set — see .env.example." };
-  }
-
-  const parsed = parseForm(formData);
-  if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0].message };
-  }
-
-  const { db } = await import("@/lib/db");
-  const data = parsed.data;
-
-  await db.insert(products).values({
-    slug: slugify(data.name),
-    name: data.name,
-    category: data.category,
-    tagline: data.tagline,
-    description: data.description,
-    pricePaise: Math.round(data.priceRupees * 100),
-    compareAtPaise: data.compareAtPriceRupees
-      ? Math.round(data.compareAtPriceRupees * 100)
-      : null,
-    hsnCode: data.hsnCode,
-    gstRate: data.gstRate,
-    material: data.material,
-    dimensions: data.dimensions,
-    weight: data.weight,
-    packagingIncludes: data.packagingIncludes,
-    stockQty: data.stockQty,
-    images: toImagesField(data.media, data.name),
-  });
-
-  await deleteBlobUrls(parseRemovedMedia(formData));
-
-  revalidatePath("/admin/products");
-  revalidatePath("/products");
-  revalidatePath("/");
-
-  return { ok: true, message: "Product created." };
-}
-
-export async function updateProduct(
-  id: string,
-  _prev: ProductActionState,
-  formData: FormData,
-): Promise<ProductActionState> {
-  if (!process.env.DATABASE_URL) {
-    return { ok: false, message: "DATABASE_URL is not set — see .env.example." };
-  }
-
-  const parsed = parseForm(formData);
-  if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0].message };
-  }
-
-  const { db } = await import("@/lib/db");
-  const data = parsed.data;
-
-  await db
-    .update(products)
-    .set({
-      name: data.name,
-      category: data.category,
-      tagline: data.tagline,
-      description: data.description,
-      pricePaise: Math.round(data.priceRupees * 100),
-      compareAtPaise: data.compareAtPriceRupees
-        ? Math.round(data.compareAtPriceRupees * 100)
-        : null,
-      hsnCode: data.hsnCode,
-      gstRate: data.gstRate,
-      material: data.material,
-      dimensions: data.dimensions,
-      weight: data.weight,
-      packagingIncludes: data.packagingIncludes,
-      stockQty: data.stockQty,
-      images: toImagesField(data.media, data.name),
-      updatedAt: new Date(),
-    })
-    .where(eq(products.id, id));
-
-  await deleteBlobUrls(parseRemovedMedia(formData));
-
-  revalidatePath("/admin/products");
-  revalidatePath("/products");
-  revalidatePath("/");
-
-  return { ok: true, message: "Product saved." };
-}
-
-export async function deleteProduct(id: string): Promise<ProductActionState> {
-  if (!process.env.DATABASE_URL) {
-    return { ok: false, message: "DATABASE_URL is not set." };
-  }
-
-  const { db } = await import("@/lib/db");
-
-  const [existing] = await db
-    .select({ images: products.images })
-    .from(products)
-    .where(eq(products.id, id))
-    .limit(1);
-
-  await db.delete(products).where(eq(products.id, id));
-
-  if (existing) {
-    await deleteBlobUrls(existing.images.map((img) => img.url ?? "").filter(Boolean));
-  }
-
-  revalidatePath("/admin/products");
-  revalidatePath("/products");
-  revalidatePath("/");
-
-  return { ok: true, message: "Product deleted." };
 }

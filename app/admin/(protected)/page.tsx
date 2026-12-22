@@ -1,63 +1,105 @@
-import { AlertTriangle } from "lucide-react";
-import { getProducts } from "@/lib/data/products";
-import { getOrders } from "@/lib/data/orders";
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { LatePayments } from "@/components/admin/late-payments";
+import { OrderList } from "@/components/admin/order-list";
+import { TryButton } from "@/components/admin/try-button";
+import { sendTest, tryPayment } from "@/lib/actions/orders";
+import { requireAdmin } from "@/lib/auth/session";
+import { getProductsForOwner } from "@/lib/data/products";
+import { emailsOn } from "@/lib/email/send";
+import { getOrdersByStatus, getOrderTotals } from "@/lib/orders/orders";
+import { setupSteps } from "@/lib/setup";
 import { formatINR } from "@/lib/utils";
+import { paymentsAreTests, paymentsOpen } from "@/lib/zoho/payments";
 
-export default async function AdminDashboard() {
-  const [products, orders] = await Promise.all([getProducts(), getOrders()]);
-  const activeCount = products.filter((p) => p.category === "lamps").length;
-  const outOfStock = products.filter((p) => !p.inStock).length;
+const HEADING = "font-display text-2xl leading-tight";
 
-  const dbConnected = Boolean(process.env.DATABASE_URL);
-  const authConfigured = Boolean(process.env.FIREBASE_SERVICE_ACCOUNT);
-
-  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  const recentPaidOrders = orders.filter(
-    (o) => o.status === "paid" && new Date(o.createdAt).getTime() >= thirtyDaysAgo,
-  );
-  const revenue30d = recentPaidOrders.reduce((sum, o) => sum + o.totalPaise, 0);
-
-  const stats = [
-    { label: "Live products", value: activeCount },
-    { label: "Out of stock", value: outOfStock },
-    { label: "Orders (30d)", value: dbConnected ? recentPaidOrders.length : "—" },
-    { label: "Revenue (30d)", value: dbConnected ? formatINR(revenue30d) : "—" },
-  ];
+export default async function AdminToday() {
+  await requireAdmin();
+  const [toDo, totals, products] = await Promise.all([
+    getOrdersByStatus(["paid", "processing"]),
+    getOrderTotals(),
+    getProductsForOwner(),
+  ]);
+  const low = products.filter((p) => p.isActive && p.pricePaise > 0 && p.stockQty <= 2).sort((a, b) => a.stockQty - b.stockQty);
+  const steps = setupSteps();
+  const missing = steps.filter((step) => !step.done);
 
   return (
-    <div>
-      <h1 className="font-display text-2xl text-ink sm:text-3xl">Dashboard</h1>
-
-      {!authConfigured && (
-        <div className="mt-4 flex items-start gap-3 rounded-xl border border-red-600/20 bg-red-600/5 px-4 py-3 text-sm text-ink-soft">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-          <p>
-            This admin area has no sign-in gate yet — anyone with the URL can
-            reach it. Add Firebase credentials to require sign-in before
-            deploying publicly. See project setup notes.
-          </p>
-        </div>
-      )}
-      {authConfigured && !dbConnected && (
-        <div className="mt-4 flex items-start gap-3 rounded-xl border border-red-600/20 bg-red-600/5 px-4 py-3 text-sm text-ink-soft">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-          <p>Showing seed data, not a live database — connect DATABASE_URL to manage real inventory and orders.</p>
-        </div>
-      )}
-
-      <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {stats.map((s) => (
-          <div
-            key={s.label}
-            className="rounded-[var(--radius-card)] border border-line bg-paper p-6"
-          >
-            <p className="text-xs font-medium tracking-wide text-ink-faint">
-              {s.label.toUpperCase()}
-            </p>
-            <p className="mt-2 font-display text-3xl text-ink">{s.value}</p>
+    <div className="space-y-16">
+      <LatePayments />
+      <section>
+        <h1 className="font-display text-4xl leading-tight sm:text-5xl">
+          {toDo.length === 0 ? "Nothing to print." : `${toDo.length} to print.`}
+        </h1>
+        <p className="mt-4 text-ink-soft">
+          {totals.monthOrders === 0
+            ? "No orders in the last 30 days."
+            : `${totals.monthOrders} ${totals.monthOrders === 1 ? "order" : "orders"} in the last 30 days, ${formatINR(totals.monthPaise)} in all.`}
+          {totals.count.shipped > 0 && ` ${totals.count.shipped} on the way.`}
+        </p>
+        {toDo.length > 0 && (
+          <div className="mt-9">
+            <OrderList orders={[...toDo].reverse()} />
           </div>
-        ))}
-      </div>
+        )}
+      </section>
+
+      {low.length > 0 && (
+        <section>
+          <h2 className={HEADING}>Running low</h2>
+          <ul className="mt-5 divide-y divide-line border-y border-line">
+            {low.map((product) => (
+              <li key={product.id}>
+                <Link href={`/admin/products/${product.id}`} className="flex justify-between gap-6 py-4 hover:underline hover:underline-offset-4">
+                  <span className="min-w-0 break-words">{product.name}</span>
+                  <span className={product.stockQty < 0 ? "text-red-600" : "text-ink-soft"}>
+                    {product.stockQty > 0 ? `${product.stockQty} left` : product.stockQty === 0 ? "Sold out" : `${-product.stockQty} sold that you don’t have`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <h2 className={HEADING}>{missing.length === 0 ? "All the settings are in." : "Still to set up"}</h2>
+        {paymentsAreTests && (
+          <p className="mt-4 max-w-xl leading-relaxed text-red-600">
+            Payments are in test mode. Orders go through, but no money moves. Take ZOHO_PAYMENTS_SANDBOX out of Vercel, and put in the real keys, to start selling.
+          </p>
+        )}
+        {missing.length > 0 && (
+          <>
+            <p className="mt-3 max-w-xl leading-relaxed text-ink-soft">
+              Each of these is a setting in Vercel, under Settings, Environment Variables. Redeploy after changing one.
+            </p>
+            <dl className="mt-6 divide-y divide-line border-y border-line">
+              {missing.map((step) => (
+                <div key={step.name} className="grid gap-x-8 gap-y-1 py-4 sm:grid-cols-[13rem_1fr]">
+                  <dt>{step.name}</dt>
+                  <dd className="min-w-0 break-words text-[15px] leading-relaxed text-ink-soft">{step.how}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+        {missing.length < steps.length && (
+          <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-ink-soft">
+            {steps.filter((step) => step.done).map((step) => (
+              <span key={step.name} className="inline-flex items-center gap-1.5">
+                <Check className="h-4 w-4 text-navy-700" aria-hidden />
+                {step.name}
+              </span>
+            ))}
+          </p>
+        )}
+        <div className="mt-8 flex flex-wrap gap-4">
+          {paymentsOpen && <TryButton label="Try a payment" trying="Asking Zoho…" action={tryPayment} />}
+          {emailsOn && <TryButton label="Send a test email" trying="Sending…" action={sendTest} />}
+        </div>
+      </section>
     </div>
   );
 }

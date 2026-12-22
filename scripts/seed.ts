@@ -1,32 +1,22 @@
+import { neon } from "@neondatabase/serverless";
 import { sql } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { drizzle } from "drizzle-orm/neon-http";
 import { products } from "@/lib/db/schema";
-import { products as seedProducts } from "@/lib/data/products";
+import { products as seedProducts } from "./seed-products";
+
+const db = drizzle(neon(process.env.DATABASE_URL!));
 
 async function main() {
-  const rows = seedProducts.map((p) => ({
-    slug: p.slug,
-    name: p.name,
-    category: p.category,
-    tagline: p.tagline,
-    description: p.description,
-    pricePaise: p.pricePaise,
-    compareAtPaise: p.compareAtPaise ?? null,
-    hsnCode: p.hsnCode,
-    gstRate: p.gstRate,
-    material: p.material,
-    dimensions: p.dimensions,
-    weight: p.weight,
-    packagingIncludes: p.packagingIncludes,
-    leadTimeDays: p.leadTimeDays,
-    stockQty: p.inStock ? 10 : 0,
-    isNew: p.isNew ?? false,
-    images: p.images,
-  }));
-
+  // These are invented products. Make sure nobody fills the real shop with them.
+  if (!process.argv.includes("--test-data")) {
+    const host = new URL(process.env.DATABASE_URL ?? "postgres://none").hostname;
+    console.error(`This adds ${seedProducts.length} invented products to ${host}.`);
+    console.error("Only do that on a test database: npm run db:seed -- --test-data");
+    process.exit(1);
+  }
   await db
     .insert(products)
-    .values(rows)
+    .values(seedProducts)
     .onConflictDoUpdate({
       target: products.slug,
       set: {
@@ -42,7 +32,6 @@ async function main() {
         dimensions: sql`excluded.dimensions`,
         weight: sql`excluded.weight`,
         packagingIncludes: sql`excluded.packaging_includes`,
-        leadTimeDays: sql`excluded.lead_time_days`,
         stockQty: sql`excluded.stock_qty`,
         isNew: sql`excluded.is_new`,
         images: sql`excluded.images`,
@@ -50,7 +39,7 @@ async function main() {
       },
     });
 
-  console.log(`Seeded ${rows.length} products.`);
+  console.log(`Seeded ${seedProducts.length} products.`);
   process.exit(0);
 }
 

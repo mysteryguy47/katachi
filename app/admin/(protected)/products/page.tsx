@@ -1,71 +1,79 @@
+import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { Plus } from "lucide-react";
-import { getProducts } from "@/lib/data/products";
-import { formatINR } from "@/lib/utils";
+import { ShownToggle } from "@/components/admin/shown-toggle";
+import { StockEditor } from "@/components/admin/stock-editor";
+import { ProductVisual } from "@/components/product-visual";
 import { ButtonLink } from "@/components/ui/button";
-import { DeleteProductButton } from "@/components/admin/delete-product-button";
+import { requireAdmin } from "@/lib/auth/session";
+import { FIRST_FIVE } from "@/lib/data/first-five";
+import { getProductsForOwner } from "@/lib/data/products";
+import { cn, formatINR, isUpcoming, photosOf } from "@/lib/utils";
 
-export default async function AdminProductsPage() {
-  const products = await getProducts();
+export const metadata: Metadata = { title: "Products" };
+
+export default async function AdminProducts() {
+  await requireAdmin();
+  const products = await getProductsForOwner();
+  const waiting = FIRST_FIVE.filter((lamp) => !products.some((product) => product.slug === lamp.slug));
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl text-ink sm:text-3xl">Products</h1>
-        <ButtonLink href="/admin/products/new" size="sm">
-          <Plus className="h-4 w-4" />
-          New Product
-        </ButtonLink>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
+        <h1 className="font-display text-4xl leading-tight sm:text-5xl">Products</h1>
+        <ButtonLink href="/admin/products/new">Add a product</ButtonLink>
       </div>
 
-      <div className="mt-8 overflow-x-auto rounded-[var(--radius-card)] border border-line bg-paper">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-line text-xs text-ink-faint">
-              <th className="px-5 py-3 font-medium">Product</th>
-              <th className="px-5 py-3 font-medium">Category</th>
-              <th className="px-5 py-3 font-medium">Price</th>
-              <th className="px-5 py-3 font-medium">HSN</th>
-              <th className="px-5 py-3 font-medium">Status</th>
-              <th className="px-5 py-3 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {products.map((p) => (
-              <tr key={p.id} className="border-b border-line-soft last:border-none">
-                <td className="px-5 py-3.5 font-medium text-ink">{p.name}</td>
-                <td className="px-5 py-3.5 text-ink-soft capitalize">{p.category}</td>
-                <td className="px-5 py-3.5 text-ink-soft">
-                  {p.pricePaise > 0 ? formatINR(p.pricePaise) : "—"}
-                </td>
-                <td className="px-5 py-3.5 text-ink-soft">{p.hsnCode}</td>
-                <td className="px-5 py-3.5">
-                  <span
-                    className={
-                      p.inStock
-                        ? "whitespace-nowrap rounded-full bg-navy-50 px-2.5 py-1 text-xs text-navy-800"
-                        : "whitespace-nowrap rounded-full bg-red-600/10 px-2.5 py-1 text-xs text-red-600"
-                    }
-                  >
-                    {p.inStock ? "In stock" : "Out of stock"}
+      {products.length > 0 && (
+        <ul className="mt-9 divide-y divide-line border-y border-line">
+          {products.map((product) => (
+            <li key={product.id} className="grid grid-cols-[4.5rem_1fr] gap-x-5 gap-y-4 py-5 md:grid-cols-[4.5rem_1fr_9rem_9.5rem] md:items-center">
+              <Link href={`/admin/products/${product.id}`} tabIndex={-1} aria-hidden className={cn(!product.isActive && "opacity-45")}>
+                <ProductVisual image={photosOf(product)[0]} name={product.name} sizes="72px" className="aspect-[4/5] w-full" />
+              </Link>
+              <div className="min-w-0 self-center">
+                <Link href={`/admin/products/${product.id}`} className="break-words font-display text-xl leading-tight hover:underline hover:underline-offset-4">
+                  {product.name}
+                </Link>
+                <p className="mt-1 text-[15px] text-ink-soft">
+                  {isUpcoming(product) ? "No price yet, so it says Coming soon" : formatINR(product.pricePaise)}
+                </p>
+                {product.stockQty < 0 && (
+                  <p className="mt-1 text-sm text-red-600">
+                    {-product.stockQty} sold that you don&rsquo;t have
+                  </p>
+                )}
+              </div>
+              <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:contents">
+                <StockEditor id={product.id} name={product.name} stockQty={product.stockQty} />
+                <ShownToggle id={product.id} name={product.name} shown={product.isActive} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {waiting.length > 0 && (
+        <section className="mt-14">
+          <h2 className="font-display text-2xl leading-tight">{products.length === 0 ? "Start with the first five" : "Still to come from the first five"}</h2>
+          <p className="mt-3 max-w-xl leading-relaxed text-ink-soft">
+            These are on the home page, marked Coming soon. Add one with a price and it goes on sale there by itself. Our
+            drawings stand in until you upload photos.
+          </p>
+          <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
+            {waiting.map((lamp) => (
+              <li key={lamp.slug}>
+                <Link href={`/admin/products/new?start=${lamp.slug}`} className="group block">
+                  <span className="relative block aspect-[4/5] overflow-hidden rounded-card">
+                    <Image src={`/lamps/${lamp.slug}-on.webp`} alt="" fill sizes="(min-width: 1024px) 180px, 45vw" className="object-cover" />
                   </span>
-                </td>
-                <td className="px-5 py-3.5">
-                  <div className="flex items-center justify-end gap-4">
-                    <Link
-                      href={`/admin/products/${p.id}`}
-                      className="text-sm font-medium text-ink-soft hover:text-ink"
-                    >
-                      Edit
-                    </Link>
-                    <DeleteProductButton id={p.id} name={p.name} />
-                  </div>
-                </td>
-              </tr>
+                  <span className="mt-3 block text-[15px] group-hover:underline group-hover:underline-offset-4">Add {lamp.name}</span>
+                </Link>
+              </li>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -7,10 +7,10 @@ declare module "libheif-js/wasm-bundle" {
     display(imageData: HeifImageData, callback: (result: HeifImageData | null) => void): void;
   }
 
-  class HeifDecoder {
+  interface HeifDecoder {
     decode(buffer: Uint8Array): HeifImage[];
   }
 
-  const libheif: { HeifDecoder: typeof HeifDecoder };
+  const libheif: { HeifDecoder: new () => HeifDecoder };
   export default libheif;
 }

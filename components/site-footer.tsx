@@ -1,66 +1,76 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { WaveEdge } from "@/components/wave-edge";
+import { THANKS } from "@/components/brand-art";
 
 const COLUMNS = [
   {
     title: "Shop",
     links: [
-      { href: "/products?category=lamps", label: "Lamps" },
-      { href: "/products?category=desks", label: "Desks" },
-      { href: "/products", label: "All products" },
+      { href: "/products", label: "Lamps" },
+      { href: "/account", label: "Your orders" },
     ],
   },
   {
-    title: "Company",
+    title: "Katachi",
     links: [
-      { href: "/about", label: "About Katachi" },
+      { href: "/about", label: "About" },
       { href: "/contact", label: "Contact" },
     ],
   },
   {
-    title: "Support",
+    title: "Help",
     links: [
-      { href: "/shipping", label: "Shipping & returns" },
-      { href: "/care", label: "Product care" },
+      { href: "/shipping", label: "Shipping and returns" },
+      { href: "/care", label: "Looking after your lamp" },
+      { href: "/terms", label: "Terms" },
+      { href: "/privacy", label: "Privacy" },
     ],
   },
 ];
 
+/** The navy border of the note card: every page ends the way the card does. */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line/80 bg-paper-soft">
-      <div className="mx-auto max-w-7xl px-6 py-16 sm:px-8">
-        <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div>
+    <footer className="relative mt-24 bg-navy-800 text-paper">
+      <WaveEdge className="text-navy-800" />
+      <div className="mx-auto max-w-7xl px-6 pb-10 pt-16 sm:px-8 sm:pt-20">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
+          <div className="col-span-2 md:col-span-1">
             <Logo />
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-soft">
-              Precision 3D-printed lighting, designed and finished by hand.
-              Every piece is made to order.
+            <p className="mt-5 max-w-60 text-sm leading-relaxed text-paper/75">
+              3D-printed lamps, made one at a time.
             </p>
           </div>
-          {COLUMNS.map((col) => (
-            <div key={col.title}>
-              <h3 className="text-xs font-semibold tracking-[0.15em] text-ink-faint">
-                {col.title.toUpperCase()}
-              </h3>
-              <ul className="mt-4 space-y-3">
-                {col.links.map((link) => (
+          {COLUMNS.map((column) => (
+            <nav key={column.title} aria-label={column.title}>
+              <h2 className="font-display text-lg">{column.title}</h2>
+              <ul className="mt-3">
+                {column.links.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="text-sm text-ink-soft transition-colors hover:text-ink"
+                      className="inline-block py-1.5 text-sm text-paper/75 transition-colors hover:text-paper"
                     >
                       {link.label}
                     </Link>
                   </li>
                 ))}
               </ul>
-            </div>
+            </nav>
           ))}
         </div>
-        <div className="mt-16 flex flex-col-reverse items-start justify-between gap-4 border-t border-line pt-8 text-xs text-ink-faint sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} Katachi. All rights reserved.</p>
-          <p>形 — form, shape.</p>
+        <div className="mt-16 flex flex-col items-center gap-6">
+          <svg
+            viewBox={THANKS.viewBox}
+            className="h-4"
+            fill="currentColor"
+            role="img"
+            aria-label="Arigatou gozaimasu. Thank you."
+          >
+            <path d={THANKS.path} />
+          </svg>
+          <p className="text-xs text-paper/70">© Katachi</p>
         </div>
       </div>
     </footer>

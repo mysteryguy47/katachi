@@ -1,7 +1,8 @@
-// Vercel names the injected token after the store (e.g. `katachi_READ_WRITE_TOKEN`)
-// rather than the generic `BLOB_READ_WRITE_TOKEN` the @vercel/blob SDK looks
-// for by default — this project's store is named "katachi-blob". Checking
-// both keeps this working regardless of how the store gets (re)created.
+/**
+ * The key to the photo store. Vercel names the one it adds after the store,
+ * so `katachi_READ_WRITE_TOKEN` is the store that's connected now. The plain
+ * name is what a new project, or another computer, would use.
+ */
 export function getBlobToken(): string | undefined {
-  return process.env.BLOB_READ_WRITE_TOKEN || process.env.katachi_READ_WRITE_TOKEN || undefined;
+  return process.env.katachi_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN || undefined;
 }

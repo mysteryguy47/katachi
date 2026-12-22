@@ -1,29 +1,27 @@
 import type { Metadata } from "next";
+import { PlainLink, PlainPage } from "@/components/plain-page";
 
-export const metadata: Metadata = { title: "Product Care" };
+export const metadata: Metadata = {
+  title: "Looking after your lamp",
+  description: "How to clean a 3D-printed lamp, where to stand it, and which light to use.",
+};
 
-const TIPS = [
-  "Dust with a dry, soft cloth — avoid solvents or abrasive cleaners on printed surfaces.",
-  "Keep away from direct, prolonged sunlight to prevent long-term fading.",
-  "Use the bulb wattage listed on the product page — overdriving the fitting can warp the shade.",
-  "Indoor use only unless the listing specifically states otherwise.",
+const SECTIONS = [
+  { title: "Dust it dry", body: "Use a dry, soft cloth. Solvents and abrasive cleaners leave marks on a printed surface." },
+  { title: "Keep it out of strong sun", body: "Hours of direct sunlight fade the colour over time, and the heat can soften the plastic." },
+  { title: "Use the light it came with", body: "A hotter bulb than the lamp was made for can warp the shade." },
+  { title: "Keep it indoors", body: "Unless its own page says otherwise, it isn’t made for rain or a bathroom." },
+  {
+    title: "If it stops working",
+    body: (
+      <>
+        Every lamp has a six-month warranty. <PlainLink href="/shipping">Shipping and returns</PlainLink> says how to use
+        it.
+      </>
+    ),
+  },
 ];
 
 export default function CarePage() {
-  return (
-    <div className="mx-auto max-w-2xl px-6 py-20 sm:px-8">
-      <p className="text-xs font-medium tracking-[0.2em] text-ink-faint">
-        GUIDE
-      </p>
-      <h1 className="mt-3 font-display text-4xl text-ink">Product Care</h1>
-      <ul className="mt-10 space-y-4">
-        {TIPS.map((tip) => (
-          <li key={tip} className="flex gap-3 text-[15px] leading-relaxed text-ink-soft">
-            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-ink-faint" />
-            {tip}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <PlainPage title="Looking after your lamp." sections={SECTIONS} />;
 }

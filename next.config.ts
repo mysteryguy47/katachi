@@ -2,27 +2,30 @@ import type { NextConfig } from "next";
 import path from "node:path";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   turbopack: {
     root: path.join(__dirname),
   },
   images: {
-    // Vercel Blob serves each store from a store-specific subdomain
-    // (e.g. ca9gympxcgdcqwjd.public.blob.vercel-storage.com) — wildcarded
-    // so re-creating the store (as happened once already) doesn't break this.
-    remotePatterns: [
-      { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
-    ],
+    // Vercel Blob gives each store its own subdomain, so any of them will do:
+    // making the store again doesn't break the photos.
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
   },
+  // Zoho writes to the address it was first given. If you change it there, this can go.
+  rewrites: () => [{ source: "/api/razorpay/webhook", destination: "/api/payments/webhook" }],
   async headers() {
     return [
       {
-        // Firebase's signInWithPopup needs to check the popup window's
-        // closed state from the opener — the strict default COOP policy
-        // blocks that check (console warning, and can break the flow in
-        // some browsers).
         source: "/:path*",
         headers: [
+          // Google's sign-in window has to be able to talk to the page that
+          // opened it, which the strictest setting forbids.
           { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+          // Nobody else's page can hold ours in a frame and trick people into clicking.
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
     ];

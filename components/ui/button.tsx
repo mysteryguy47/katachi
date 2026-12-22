@@ -4,15 +4,18 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium tracking-wide transition-colors duration-200 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700 focus-visible:ring-offset-2",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-colors duration-200 disabled:pointer-events-none disabled:opacity-40",
   {
     variants: {
       variant: {
-        primary: "bg-ink text-paper hover:bg-navy-900",
+        primary: "bg-navy-800 text-paper hover:bg-navy-900",
         secondary: "bg-navy-50 text-ink hover:bg-navy-100",
-        outline: "border border-line text-ink hover:border-ink",
+        outline: "border border-ink/25 text-ink hover:border-ink",
         ghost: "text-ink hover:bg-navy-50",
         link: "text-ink underline underline-offset-4 hover:text-navy-700",
+        /** For the night stage. */
+        light: "bg-paper text-navy-900 hover:bg-white",
+        lightOutline: "border border-paper/35 text-paper hover:border-paper",
       },
       size: {
         sm: "h-9 px-4",

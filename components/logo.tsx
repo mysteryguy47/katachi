@@ -1,29 +1,20 @@
 import { cn } from "@/lib/utils";
+import { KANJI } from "@/components/brand-art";
 
-export function Logo({
-  className,
-  tone = "ink",
-}: {
-  className?: string;
-  tone?: "ink" | "paper";
-}) {
-  const color = tone === "ink" ? "text-ink" : "text-paper";
-
+export function Kanji({ className }: { className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-baseline gap-2 select-none",
-        color,
-        className,
-      )}
-    >
-      <span
-        aria-hidden
-        className="font-display text-[1.35em] leading-none"
-      >
-        形
-      </span>
-      <span className="font-display text-[1em] tracking-[0.22em] leading-none">
+    <svg viewBox={KANJI.viewBox} className={className} fill="currentColor" aria-hidden>
+      <path d={KANJI.path} />
+    </svg>
+  );
+}
+
+/** The wordmark as it's printed on the note card. Takes the text colour around it. */
+export function Logo({ className }: { className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-3 select-none", className)}>
+      <Kanji className="h-[1.3em] w-[1.3em]" />
+      <span className="-mr-[0.42em] font-caps text-[1em] font-bold leading-none tracking-[0.42em]">
         KATACHI
       </span>
     </span>
