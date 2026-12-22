@@ -159,6 +159,13 @@ export async function mountStage(
 /** One settled picture for each step of the story. */
 const STILLS = [0, 1, 2.35, 2.9, 4, 5.5, 6];
 
+/**
+ * How wide the lines are before they're stretched, as in globals.css. A 1px
+ * line is rounded up on a 1.5x screen, and stretching stretches that too: it
+ * would run a third too far, through the letter.
+ */
+const LINE = 100;
+
 /** Letters beside their rings and names under the lamps, as real text. */
 class Labels {
   private marks: { letter: HTMLElement; lead: HTMLElement; across: HTMLElement }[] = [];
@@ -196,9 +203,9 @@ class Labels {
       el.letter.style.transform = `translate(${column.toFixed(1)}px, ${m.y.toFixed(1)}px) translateY(-50%) scale(${size.toFixed(3)})`;
       el.letter.style.opacity = (gone * m.shown * legible * mix(0.62, 0.5 + 0.5 * m.open, sound)).toFixed(3);
       const from = m.x + 6;
-      el.lead.style.transform = `translate(${from.toFixed(1)}px, ${m.y.toFixed(1)}px) scaleX(${Math.max(0, column - from - 8).toFixed(1)})`;
+      el.lead.style.transform = `translate(${from.toFixed(1)}px, ${m.y.toFixed(1)}px) scaleX(${(Math.max(0, column - from - 8) / LINE).toFixed(4)})`;
       el.lead.style.opacity = (gone * m.shown * legible * 0.34).toFixed(3);
-      el.across.style.transform = `translate(${m.left.toFixed(1)}px, ${m.y.toFixed(1)}px) scaleX(${Math.max(0, m.x - m.left).toFixed(1)})`;
+      el.across.style.transform = `translate(${m.left.toFixed(1)}px, ${m.y.toFixed(1)}px) scaleX(${(Math.max(0, m.x - m.left) / LINE).toFixed(4)})`;
       el.across.style.opacity = (gone * m.shown * legible * sound * 0.42).toFixed(3);
     });
 
