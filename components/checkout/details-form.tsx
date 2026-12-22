@@ -72,7 +72,7 @@ export function DetailsForm({ known, lines, totalPaise, notice }: Props) {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit(pay)}>
+    <form method="post" noValidate onSubmit={handleSubmit(pay)}>
       <fieldset disabled={paying} className="space-y-5">
         <legend className="mb-6 font-display text-3xl leading-tight">Where should it go?</legend>
         <Field label="Full name" autoComplete="name" error={errors.fullName?.message} {...register("fullName")} />

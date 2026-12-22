@@ -17,7 +17,7 @@ export function StillLamp({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  usePaintedLamp(canvas, name, { slot });
+  usePaintedLamp(canvas, name, slot);
 
   useEffect(() => {
     if (!root.current) return;
@@ -36,5 +36,12 @@ export function StillLamp({
     };
   }, [root]);
 
-  return <canvas ref={canvas} role="img" aria-label={`A lamp in the form of ${name}`} className="absolute inset-0 h-full w-full" />;
+  return (
+    <canvas
+      ref={canvas}
+      role="img"
+      aria-label={`A lamp in the form of ${name}`}
+      className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-1000"
+    />
+  );
 }

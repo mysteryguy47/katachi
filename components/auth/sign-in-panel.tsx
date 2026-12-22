@@ -4,6 +4,9 @@ import { useEffect, useState, useSyncExternalStore, useTransition } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { sessionChanged } from "@/lib/auth/use-signed-in";
+import { useReady } from "@/lib/use-ready";
+import { cn } from "@/lib/utils";
+import { NeedsJavaScript } from "@/components/needs-javascript";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 
@@ -32,6 +35,7 @@ export function SignInPanel({ redirectTo }: { redirectTo?: string }) {
   const [leaving, startLeaving] = useTransition();
   const google = !useSyncExternalStore(never, insideAnApp, () => false);
   const busy = working !== "" || leaving;
+  const ready = useReady();
 
   // Fetched as soon as the form appears: Google's window has to open the
   // moment it's asked for, or the browser blocks it.
@@ -53,6 +57,7 @@ export function SignInPanel({ redirectTo }: { redirectTo?: string }) {
       if (kind === "google") await auth.withGoogle();
       else if (mode === "reset") {
         await auth.sendReset(value("email"));
+        setEmail(value("email"));
         return setSentTo(value("email"));
       } else if (mode === "new") await auth.createAccount(value("name"), value("email"), String(form?.get("password")));
       else await auth.withPassword(value("email"), String(form?.get("password")));
@@ -89,6 +94,7 @@ export function SignInPanel({ redirectTo }: { redirectTo?: string }) {
   return (
     <div>
       <h2 className="font-display text-3xl leading-tight">{words.title}</h2>
+      <NeedsJavaScript />
 
       {google && mode !== "reset" && (
         <>
@@ -102,7 +108,9 @@ export function SignInPanel({ redirectTo }: { redirectTo?: string }) {
         </>
       )}
 
+      {/* Sent before we're listening, a form without a method would put the password in the address. */}
       <form
+        method="post"
         className="mt-6 space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
@@ -117,7 +125,8 @@ export function SignInPanel({ redirectTo }: { redirectTo?: string }) {
           autoComplete="email"
           inputMode="email"
           required
-          value={email}
+          // Not `value`: that would rub out what was typed, or filled in for them, before we were ready.
+          defaultValue={email}
           onChange={(event) => setEmail(event.target.value)}
         />
         {mode !== "reset" && (
@@ -139,7 +148,7 @@ export function SignInPanel({ redirectTo }: { redirectTo?: string }) {
         <p role="alert" className="text-sm leading-relaxed text-red-600 empty:hidden">
           {problem}
         </p>
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+        <Button type="submit" size="lg" className={cn("w-full", !ready && "disabled:opacity-100")} disabled={busy || !ready}>
           {busy && working !== "google" ? words.busy : words.button}
         </Button>
       </form>

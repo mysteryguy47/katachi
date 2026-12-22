@@ -5,6 +5,7 @@ import { ArrowDown, Pause, Play } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cleanName, facts, formFromName, graphemes, nameLetters } from "@/lib/form/form";
 import { emWidth } from "@/lib/form/width";
+import { useReady } from "@/lib/use-ready";
 import { cn } from "@/lib/utils";
 import type { StageHandle } from "./controller";
 import { ShareButton } from "./share-button";
@@ -43,6 +44,7 @@ export function HomeStage({ initialName }: { initialName?: string }) {
   const field = useRef<HTMLInputElement>(null);
   const stage = useRef<StageHandle | null>(null);
   const latest = useRef(text);
+  const still = useRef(paused);
 
   const name = cleanName(text);
   // The chapters below always have a lamp to talk about, even mid-edit.
@@ -94,6 +96,7 @@ export function HomeStage({ initialName }: { initialName?: string }) {
         );
         if (cancelled) return mounted.dispose();
         stage.current = mounted;
+        mounted.setStill(still.current);
         mounted.setName(cleanName(latest.current), reducedMotion || attempt > 0 ? "instant" : "print");
       } catch {
         // No WebGL2 here. The drawn-once lamp below takes over.
@@ -116,7 +119,10 @@ export function HomeStage({ initialName }: { initialName?: string }) {
     return () => clearTimeout(settle);
   }, [text, name]);
 
-  useEffect(() => stage.current?.setStill(paused), [paused, state]);
+  useEffect(() => {
+    still.current = paused;
+    stage.current?.setStill(paused);
+  }, [paused]);
 
   // --------------------------------------------------------------- names
 
@@ -158,6 +164,13 @@ export function HomeStage({ initialName }: { initialName?: string }) {
       on = false;
     };
   }, [idle]);
+
+  useEffect(() => {
+    // Someone quick is already in the field, which couldn't listen until now.
+    if (document.activeElement !== field.current) return;
+    field.current?.blur();
+    field.current?.focus();
+  }, []);
 
   const begin = () => {
     // Clear the way for their name; the nozzle waits over an empty table.
@@ -239,7 +252,7 @@ export function HomeStage({ initialName }: { initialName?: string }) {
               {!mine
                 ? LIGHTS[light].meaning
                 : name && name.trim() === shown.trim()
-                  ? `${nameLetters(shown).length} letters, ${(about.heightMm / 10).toFixed(1)} cm tall, drawn in one line ${about.lineMetres} metres long.`
+                  ? `${nameLetters(shown).length} letters, ${(about.heightMm / 10).toFixed(1)}\u00a0cm tall, drawn in one line ${about.lineMetres}\u00a0metres long.`
                   : name
                     ? ""
                     : "Your name, or someone you love. Any language."}
@@ -310,7 +323,7 @@ export function HomeStage({ initialName }: { initialName?: string }) {
       <Chapter from={2} to={3} late className="h-[270svh]">
         <Words high title={`One line, ${about.lineMetres}\u00a0metres\u00a0long.`}>
           Nothing is cut and nothing is glued. The printer draws the whole wall in a single thread
-          0.2&nbsp;mm thick, about two sheets of paper, and climbs {about.layers} layers to the rim.
+          0.2&nbsp;mm thick, about two sheets of paper, and climbs {about.layers}&nbsp;layers to the rim.
         </Words>
       </Chapter>
 
@@ -322,7 +335,7 @@ export function HomeStage({ initialName }: { initialName?: string }) {
       </Chapter>
 
       <Chapter from={5} to={6} late className="h-[215svh]">
-        <div className="pointer-events-auto pt-[13svh] wide:grid wide:grid-cols-2 wide:gap-16 wide:pt-[max(5.25rem,17svh)] low:pt-[4.75rem]">
+        <div className="pointer-events-auto pt-[13svh] wide:grid wide:grid-cols-2 wide:gap-16 wide:pt-[max(5.25rem,17svh)] wide:still:w-[42%] wide:still:max-w-lg wide:still:grid-cols-1 wide:still:gap-4 low:pt-[4.75rem]">
           <h2 className="font-display text-[clamp(2rem,8vw,2.75rem)] leading-[1.12] wide:text-[clamp(1.85rem,min(4.4vw,8.5svh),3.5rem)]">
             No two names alike.
           </h2>
@@ -399,6 +412,7 @@ function NameField({
   onBlur: () => void;
 }) {
   const id = useId();
+  const ready = useReady();
   const placeholder = "your name";
   const width = Math.max(2.4, emWidth(value || placeholder)) + 0.24;
 
@@ -420,6 +434,7 @@ function NameField({
           id={id}
           type="text"
           size={1}
+          readOnly={!ready}
           value={value}
           placeholder={placeholder}
           autoComplete="off"

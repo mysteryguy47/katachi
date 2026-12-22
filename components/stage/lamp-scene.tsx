@@ -7,7 +7,7 @@ import { usePaintedLamp } from "./use-painted-lamp";
 export function LampScene({ name, children }: { name: string; children: React.ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const slot = useRef<HTMLDivElement>(null);
-  usePaintedLamp(canvas, name, { slot, pixels: 700_000 });
+  usePaintedLamp(canvas, name, slot);
   return (
     <section data-stage="still" className="relative isolate -mt-18 overflow-hidden bg-night text-paper">
       <canvas

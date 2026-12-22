@@ -12,6 +12,7 @@ import { addProduct, updateProduct } from "@/lib/actions/products";
 import type { OwnedProduct } from "@/lib/data/products";
 import { newProductSchema, type ProductDraft, type ProductInput } from "@/lib/products/input";
 import { SITE } from "@/lib/site";
+import { useReady } from "@/lib/use-ready";
 import { PhotoPicker } from "./photo-picker";
 import { PROBLEM, useChange } from "./use-change";
 
@@ -82,6 +83,7 @@ export function ProductForm({ product, start, canUpload }: Props) {
 
   return (
     <form
+      method="post"
       noValidate
       onSubmit={(event) => void form.handleSubmit(save)(event)}
       onChange={() => setSaved(false)}
@@ -206,8 +208,10 @@ export function ProductForm({ product, start, canUpload }: Props) {
 }
 
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
+  // The fields are filled in once we're ready, over anything typed before that.
+  const ready = useReady();
   return (
-    <fieldset className="grid gap-x-12 gap-y-6 md:grid-cols-[10rem_1fr]">
+    <fieldset disabled={!ready} className="grid gap-x-12 gap-y-6 md:grid-cols-[10rem_1fr]">
       <legend className="float-left font-display text-2xl leading-tight max-md:mb-2">{title}</legend>
       <div className="min-w-0 space-y-5">{children}</div>
     </fieldset>

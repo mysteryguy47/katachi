@@ -131,6 +131,7 @@ function TrackingForm({
 }) {
   return (
     <form
+      method="post"
       className="mt-6 grid max-w-2xl gap-5 border-l-2 border-line pl-5 sm:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();

@@ -32,7 +32,7 @@ const COLUMNS = [
 /** The navy border of the note card: every page ends the way the card does. */
 export function SiteFooter() {
   return (
-    <footer className="relative mt-24 bg-navy-800 text-paper">
+    <footer className="relative mt-24 bg-navy-800 text-paper waiting:invisible">
       <WaveEdge className="text-navy-800" />
       <div className="mx-auto max-w-7xl px-6 pb-10 pt-16 sm:px-8 sm:pt-20">
         <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-[1.6fr_1fr_1fr_1fr]">

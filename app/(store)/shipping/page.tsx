@@ -6,12 +6,13 @@ import { SITE } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Shipping and returns",
   description: "Free delivery anywhere in India, a six-month warranty on every lamp, and how refunds and replacements work.",
+  alternates: { canonical: "/shipping" },
 };
 
 const SECTIONS = [
   {
     title: "Printed after you order",
-    body: "Nothing waits in a warehouse. Each piece is started when you order it and usually leaves us in 4 to 10 days.",
+    body: "Nothing waits in a warehouse. Each piece is started when you order it and usually leaves us in 4 to 10\u00a0days.",
   },
   {
     title: "Delivery is free",
@@ -23,7 +24,7 @@ const SECTIONS = [
   },
   {
     title: "If it arrives damaged or wrong",
-    body: `Write to ${SITE.email} within 48 hours of delivery, with your order number and the video. We’ll replace the piece or give your money back.`,
+    body: `Write to ${SITE.email} within 48\u00a0hours of delivery, with your order number and the video. We’ll replace the piece or give your money back.`,
   },
   {
     title: "Six-month warranty",

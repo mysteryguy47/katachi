@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { NeedsJavaScript } from "@/components/needs-javascript";
 import { Button } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
 import { useCart } from "@/lib/cart";
@@ -25,6 +26,7 @@ export function AddToCartButton({ product }: { product: Product }) {
 
   return (
     <div>
+      <NeedsJavaScript />
       <div className="flex items-center gap-4">
         <Stepper value={Math.min(qty, Math.max(room, 1))} max={Math.max(room, 1)} onChange={setQty} label={`How many ${product.name}`} />
         <Button

@@ -5,6 +5,7 @@ import { SITE } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Terms",
   description: "What you agree to when you buy a lamp from Katachi, in plain words.",
+  alternates: { canonical: "/terms" },
 };
 
 const SECTIONS = [

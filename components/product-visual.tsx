@@ -32,6 +32,7 @@ export function ProductVisual({
           fill
           sizes={sizes}
           loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
           className="object-cover"
         />
       </div>

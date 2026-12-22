@@ -8,6 +8,7 @@ import type { ProductCategory, ProductSort } from "@/lib/types";
 export const metadata: Metadata = {
   title: "Lamps",
   description: "3D-printed lamps by designers we admire, made one at a time in India.",
+  alternates: { canonical: "/products" },
 };
 
 const TITLES: Record<ProductCategory, string> = { lamps: "Lamps.", desks: "For the desk." };

@@ -4,6 +4,7 @@ import { PlainLink, PlainPage } from "@/components/plain-page";
 export const metadata: Metadata = {
   title: "Looking after your lamp",
   description: "How to clean a 3D-printed lamp, where to stand it, and which light to use.",
+  alternates: { canonical: "/care" },
 };
 
 const SECTIONS = [

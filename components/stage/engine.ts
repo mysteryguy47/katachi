@@ -6,6 +6,7 @@ import {
   smoothstep, cross, sub, type Mat4, type Vec3,
 } from "../../lib/form/math.ts";
 import { FOV, LIFT, MM, NIGHT, distanceFor } from "../../lib/form/scene.ts";
+import { MOVING, Sharpness, TURNING } from "./pace.ts";
 import {
   LAMP_VERTEX, ROOM_FRAGMENT, ROOM_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX,
   SPRITE_FRAGMENT, SPRITE_VERTEX, lampFragment,
@@ -62,7 +63,7 @@ type Options = {
   onLost: () => void;
 };
 
-type Program = { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
+type Program = { id: WebGLProgram; settings: Map<string, WebGLUniformLocation | null>; at: (name: string) => WebGLUniformLocation | null };
 type Mesh = { vao: WebGLVertexArrayObject; count: number };
 type Crowd = {
   count: number;
@@ -82,6 +83,19 @@ type Crowd = {
 /** A phone: smaller lamps, so coarser meshes will do. */
 const isSmall = () => Math.min(window.innerWidth, window.innerHeight) < 600;
 
+/**
+ * Remote desktops and the like have no graphics chip, and the processor stands
+ * in for it: a frozen page, then a few frames a second. One still picture is
+ * the better lamp there.
+ */
+function drawnByProcessor(gl: WebGL2RenderingContext): boolean {
+  let name = String(gl.getParameter(gl.RENDERER));
+  // Firefox says outright, and complains when asked the other way.
+  const more = name === "WebKit WebGL" && gl.getExtension("WEBGL_debug_renderer_info");
+  if (more) name = String(gl.getParameter(more.UNMASKED_RENDERER_WEBGL));
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
+
 export class Stage {
   private gl: WebGL2RenderingContext;
   private programs: { lamp: Program; crowd: Program; room: Program; solid: Program; sprite: Program };
@@ -98,7 +112,7 @@ export class Stage {
   private width = 1;
   private height = 1;
   private dpr = 1;
-  private quality = 1;
+  private sharpness = new Sharpness();
   private layout: Layout = { shiftX: 0, shiftY: 0, fill: 0.6, narrow: false, low: false };
   /** Where the lamp stands now, on its way to where the layout wants it. */
   private stand = { shiftX: 0, shiftY: 0, fill: 0.6 };
@@ -134,8 +148,6 @@ export class Stage {
   private raf = 0;
   private running = false;
   private last = 0;
-  private slow = 0;
-  private frames = 0;
   private dead = false;
 
   /**
@@ -168,6 +180,10 @@ export class Stage {
       alpha: false, antialias: true, depth: true, stencil: false, powerPreference: "high-performance",
     });
     if (!gl) throw new Error("WebGL2 is not available");
+    if (drawnByProcessor(gl)) {
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      throw new Error("There is no graphics chip here");
+    }
     this.gl = gl;
     canvas.addEventListener("webglcontextlost", this.onContextLost);
     this.programs = {
@@ -274,10 +290,11 @@ export class Stage {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.tick);
     // A lamp that is only turning slowly doesn't need every frame.
-    const pace = this.busy() ? 1000 / 75 : 1000 / 34;
-    if (this.last && now - this.last < pace) return;
-    const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
-    if (this.last && this.busy()) this.watchSpeed(now - this.last);
+    const busy = this.sharpness.trying || this.busy();
+    if (this.last && now - this.last < (busy ? MOVING : TURNING)) return;
+    // In real time, down to ten frames a second.
+    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;
+    if (this.last && busy && this.sharpness.took(now - this.last)) this.applySize();
     this.last = now;
     this.update(dt);
     this.draw();
@@ -295,21 +312,8 @@ export class Stage {
     );
   }
 
-  /** If a device can't keep up, draw fewer pixels rather than fewer frames. */
-  private watchSpeed(ms: number) {
-    this.frames++;
-    if (this.frames < 30) return;
-    this.slow = this.slow * 0.95 + (ms > 24 ? 1 : 0) * 0.05;
-    if (this.slow > 0.6 && this.quality > 0.5) {
-      this.quality = Math.max(0.5, this.quality - 0.17);
-      this.slow = 0;
-      this.frames = 0;
-      this.applySize();
-    }
-  }
-
   private applySize() {
-    const scale = this.dpr * this.quality;
+    const scale = this.dpr * this.sharpness.share;
     const w = Math.max(1, Math.round(this.width * scale));
     const h = Math.max(1, Math.round(this.height * scale));
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -747,20 +751,20 @@ export class Stage {
     gl.linkProgram(id);
     gl.deleteShader(vs);
     gl.deleteShader(fs);
-    const cache = new Map<string, WebGLUniformLocation | null>();
-    return {
-      id,
-      at: (name) => {
-        if (!cache.has(name)) cache.set(name, gl.getUniformLocation(id, name));
-        return cache.get(name)!;
-      },
-    };
+    const settings: Program["settings"] = new Map();
+    return { id, settings, at: (name) => settings.get(name) ?? null };
   }
 
   private build() {
     const { gl } = this;
-    for (const [name, { id }] of Object.entries(this.programs)) {
+    for (const [name, { id, settings }] of Object.entries(this.programs)) {
       if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error(`Shader "${name}" failed to build: ${gl.getProgramInfoLog(id)}`);
+      // Find every setting now: once there's something to draw, the page would
+      // have to wait for it before getting an answer.
+      for (let i = gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
+        const setting = gl.getActiveUniform(id, i)!.name;
+        settings.set(setting, gl.getUniformLocation(id, setting));
+      }
     }
     for (const name of ["main", "solid", "tip", "crowdPlace", "crowdShape", "crowdFold", "pool", "halo", "far"]) {
       this.buffers[name] = gl.createBuffer()!;

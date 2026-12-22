@@ -19,6 +19,27 @@
    first paint is right on every page that has one, errors included. */
 @custom-variant night (&:where(body:has([data-stage]) header:not([data-past-stage]), body:has([data-stage]) header:not([data-past-stage]) *));
 
+/* The lamp is one still picture, that never makes way for words: there are no
+   graphics to move it with, or no JavaScript. */
+@custom-variant still {
+  @media (scripting: none) {
+    @slot;
+  }
+  &:where([data-stage="still"] *) {
+    @slot;
+  }
+}
+
+/* The browser is still finding out what's on the page, so nothing below it is
+   where it will be. Without JavaScript that never ends, so nothing waits. */
+@custom-variant waiting {
+  @media not (scripting: none) {
+    &:where(body:has([data-waiting]) *) {
+      @slot;
+    }
+  }
+}
+
 /* A phone's keyboard is up and a name is being typed: the lamp needs the room. */
 @custom-variant lifted (&:where(body:has([data-stage][data-lifted]) *));
 

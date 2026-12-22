@@ -24,7 +24,7 @@ checkout say they aren't open yet.
 | Folder | What's in it |
 | --- | --- |
 | `lib/form/` | How a name becomes a lamp: the shape, its size, how it's lit, and the files that print it (`print.ts`). One set of constants (`scene.ts`) feeds all three ways of drawing it. |
-| `components/stage/` | The home page's scene: the live WebGL one, the still one for browsers without it, and the scroll story. |
+| `components/stage/` | The home page's scene: the live WebGL one, the still one for computers without the graphics for it, and the scroll story. |
 | `lib/orders/` | Placing an order, taking the payment, moving it along, and its emails. |
 | `lib/actions/` | What the admin can change. Every action checks it's the owner. |
 | `scripts/` | Database changes, connecting Zoho Payments, and making the pictures in `public/`. |

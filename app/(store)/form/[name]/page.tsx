@@ -24,7 +24,6 @@ export async function generateMetadata({ params }: PageProps<"/form/[name]">): P
     description,
     // People's names don't belong in search results.
     robots: { index: false, follow: true },
-    alternates: { canonical: "/" },
     openGraph: { title, description, siteName: "Katachi", type: "website", images: [{ url: cardPath(name), ...CARD_SIZE, alt: title }] },
     twitter: { card: "summary_large_image" },
   };

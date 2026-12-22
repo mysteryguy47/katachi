@@ -5,6 +5,7 @@ import { SITE } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Privacy",
   description: "What Katachi knows about you, why, and who else sees it, in plain words.",
+  alternates: { canonical: "/privacy" },
 };
 
 // If the shop starts using another company's service, or keeps something new, say so here.

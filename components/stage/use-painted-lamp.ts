@@ -9,7 +9,7 @@ import { paintLamp } from "./paint";
 export function usePaintedLamp(
   canvas: RefObject<HTMLCanvasElement | null>,
   name: string,
-  { slot, pixels }: { slot?: RefObject<HTMLElement | null>; pixels?: number } = {},
+  slot?: RefObject<HTMLElement | null>,
 ) {
   useEffect(() => {
     const el = canvas.current;
@@ -21,7 +21,7 @@ export function usePaintedLamp(
         ? measureLayout(el.getBoundingClientRect(), slot.current)
         : { shiftX: 0, shiftY: -0.04, fill: 0.68 };
       drawing = new AbortController();
-      void paintLamp(el, name, place, drawing.signal, pixels);
+      void paintLamp(el, name, place, drawing.signal);
     };
     const sizes = new ResizeObserver(() => {
       clearTimeout(timer);
@@ -35,5 +35,5 @@ export function usePaintedLamp(
       drawing?.abort();
       sizes.disconnect();
     };
-  }, [canvas, name, slot, pixels]);
+  }, [canvas, name, slot]);
 }

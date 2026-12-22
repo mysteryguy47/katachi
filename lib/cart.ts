@@ -4,6 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { formatINR, photosOf } from "@/lib/utils";
 import { MAX_QTY, type CartLine, type Product } from "@/lib/types";
+import { useReady } from "@/lib/use-ready";
 
 const KEY = "katachi:cart";
 const EMPTY: CartLine[] = [];
@@ -130,12 +131,10 @@ export const removeBought = (bought: { productId: string; qty: number }[]) =>
     }),
   );
 
-const never = () => () => {};
-
 export function useCart() {
   const lines = useSyncExternalStore(subscribe, read, () => EMPTY);
   // The server can't know what's in the cart, so the first paint shouldn't say.
-  const loaded = useSyncExternalStore(never, () => true, () => false);
+  const loaded = useReady();
 
   return useMemo(() => {
     const buyable = lines.filter((l) => l.available > 0);

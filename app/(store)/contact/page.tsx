@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Contact",
   description: "Write to Katachi about an order, a custom piece, or a lamp in the form of a name.",
+  alternates: { canonical: "/contact" },
 };
 
 export default async function ContactPage({ searchParams }: PageProps<"/contact">) {
@@ -48,7 +49,7 @@ export default async function ContactPage({ searchParams }: PageProps<"/contact"
         <figure className="lg:col-span-5">
           <LampPicture name={name} className="aspect-[4/5] w-full" />
           <figcaption className="mt-4 text-sm text-ink-faint">
-            {name}, {(about.heightMm / 10).toFixed(1)} cm tall, drawn in one line {about.lineMetres} metres long.
+            {name}, {(about.heightMm / 10).toFixed(1)}&nbsp;cm tall, drawn in one line {about.lineMetres}&nbsp;metres long.
           </figcaption>
         </figure>
       )}

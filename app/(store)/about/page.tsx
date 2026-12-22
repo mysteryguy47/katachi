@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "About",
   description: "Two friends, one 3D printer, and the lamps that came out of it.",
+  alternates: { canonical: "/about" },
 };
 
 export default function AboutPage() {

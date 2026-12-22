@@ -79,6 +79,7 @@ function Lamp({ lamp, product, sizes, eager }: { lamp: FirstLamp; product?: Prod
             alt={lamp.alt}
             fill
             loading={eager ? "eager" : "lazy"}
+            fetchPriority={eager ? "high" : undefined}
             sizes={sizes}
             className="object-cover opacity-0 transition-opacity duration-700 ease-out group-has-checked/lamp:opacity-100"
           />
