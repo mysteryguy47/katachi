@@ -27,7 +27,7 @@ checkout say they aren't open yet.
 | `components/stage/` | The home page's scene: the live WebGL one, the still one for browsers without it, and the scroll story. |
 | `lib/orders/` | Placing an order, taking the payment, moving it along, and its emails. |
 | `lib/actions/` | What the admin can change. Every action checks it's the owner. |
-| `scripts/` | Database changes, and making the pictures in `public/`. |
+| `scripts/` | Database changes, connecting Zoho Payments, and making the pictures in `public/`. |
 
 ## Making someone an admin
 
@@ -54,22 +54,17 @@ money arrived: the shopper coming back, Zoho's message to
 `/api/payments/webhook`, or the owner opening the admin. Nothing else counts as
 proof (`lib/orders/settle.ts`).
 
-`.env.example` says where each key comes from. The refresh token needs doing
-once, by whoever owns the Zoho Payments account:
+Whoever owns the Zoho Payments account connects it once:
 
 1. At <https://api-console.zoho.in/add?client_type=ORG>, make a client with
-   `https://katachi.blackmonkey.in` as its redirect address. That gives you the
-   client ID and secret.
-2. Open this, with your own two numbers in it, and accept:
-   `https://accounts.zoho.in/oauth/v2/org/auth?scope=ZohoPay.payments.CREATE,ZohoPay.payments.READ&client_id=CLIENT_ID&soid=zohopay.ACCOUNT_ID&response_type=code&redirect_uri=https://katachi.blackmonkey.in&access_type=offline`
-3. You land on the site with `?code=` in the address. Within a minute, swap that
-   code for the token:
-
-   ```bash
-   curl https://accounts.zoho.in/oauth/v2/token -d grant_type=authorization_code -d client_id=CLIENT_ID -d client_secret=CLIENT_SECRET -d redirect_uri=https://katachi.blackmonkey.in -d code=CODE
-   ```
-
-Then press "Try a payment" on the admin's first page.
+   `https://katachi.blackmonkey.in` as its redirect address.
+2. In Zoho Payments, under Settings → Developer Space → Webhooks, add one that
+   writes to `https://katachi.blackmonkey.in/api/payments/webhook` about
+   `payment.succeeded` and `refund.succeeded`.
+3. Run `node scripts/zoho-keys.mjs`. It asks for the account's number, the
+   client's ID and secret, and the webhook's own signing key, has Zoho make the
+   refresh token, tries it, and copies all five settings to paste into Vercel.
+4. Redeploy, then press "Try a payment" on the admin's first page.
 
 ## Printing someone's name
 
@@ -78,7 +73,7 @@ on the site, and a stand that holds the light from Bambu's LED Lamp Kit 001.
 The page lists the four Bambu Studio settings the shade needs. Every shape
 fits an A1 mini and prints without supports.
 
-## Licensed designs
+## The designers' files
 
-The lamps are other designers' work, sold under licence. Their 3D files stay
-off this repository, which is public, and never reach the browser.
+The lamps are other designers' work. Their 3D files stay off this repository,
+which is public, and never reach the browser.
