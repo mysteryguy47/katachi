@@ -4,6 +4,7 @@ import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { db, hasDatabase } from "@/lib/db";
 import { orderItems, orders, orderStatusEnum, type Order, type OrderStatus } from "@/lib/db/schema";
 import { getProductsByIds, isId } from "@/lib/data/products";
+import { priceAt } from "@/lib/sale";
 import { gstIncluded, photosOf } from "@/lib/utils";
 import { openPayment } from "@/lib/zoho/payments";
 import type { Details } from "./details";
@@ -20,6 +21,9 @@ type Wanted = { productId: string; qty: number };
 
 /** More than anyone shopping would need, and few enough to stop a script. */
 const MOST_AT_ONCE = 15;
+
+/** How long a sale's price is still good for: time to finish typing an address. */
+const GRACE = 20 * 60 * 1000;
 
 type NewOrder = {
   userId: string;
@@ -38,11 +42,17 @@ type NewOrder = {
  */
 export async function placeOrder({ userId, details, wanted, shownTotalPaise, origin }: NewOrder) {
   const found = await getProductsByIds(wanted.map((line) => line.productId));
-  const lines = wanted.flatMap(({ productId, qty }) => {
+  const chosen = wanted.flatMap(({ productId, qty }) => {
     const product = found.find((p) => p.id === productId);
-    return product && product.pricePaise > 0 && product.available >= qty ? [{ product, qty }] : [];
+    return product && product.usualPaise > 0 && product.available >= qty ? [{ product, qty }] : [];
   });
-  const totalPaise = lines.reduce((sum, { product, qty }) => sum + product.pricePaise * qty, 0);
+  const cost = (at: number) => {
+    const lines = chosen.map(({ product, qty }) => ({ product, qty, each: priceAt(product.usualPaise, at) }));
+    return { lines, totalPaise: lines.reduce((sum, { each, qty }) => sum + each * qty, 0) };
+  };
+  // If the sale ends while they're typing their address, they still get the price they were shown.
+  const now = cost(Date.now()), before = cost(Date.now() - GRACE);
+  const { lines, totalPaise } = before.totalPaise < now.totalPaise && before.totalPaise === shownTotalPaise ? before : now;
   if (lines.length !== wanted.length || totalPaise !== shownTotalPaise) return { problem: "changed" } as const;
 
   const unpaid = await db.$count(
@@ -75,20 +85,20 @@ export async function placeOrder({ userId, details, wanted, shownTotalPaise, ori
       shippingCity: details.city,
       shippingState: details.state,
       shippingPincode: details.pincode,
-      subtotalPaise: totalPaise,
-      gstPaise: lines.reduce((sum, { product, qty }) => sum + gstIncluded(product.pricePaise * qty, product.gstRate), 0),
+      subtotalPaise: lines.reduce((sum, { product, qty }) => sum + product.usualPaise * qty, 0), // before any sale
+      gstPaise: lines.reduce((sum, { product, qty, each }) => sum + gstIncluded(each * qty, product.gstRate), 0),
       shippingPaise: 0, // delivery is free
       totalPaise,
       paymentProvider: "zoho",
       gatewayOrderId: payment.id,
     }),
     db.insert(orderItems).values(
-      lines.map(({ product, qty }) => ({
+      lines.map(({ product, qty, each }) => ({
         orderId: id,
         productId: product.id,
         productName: product.name,
         imageUrl: photosOf(product)[0]?.url,
-        unitPricePaise: product.pricePaise,
+        unitPricePaise: each,
         qty,
         hsnCode: product.hsnCode,
         gstRate: product.gstRate,

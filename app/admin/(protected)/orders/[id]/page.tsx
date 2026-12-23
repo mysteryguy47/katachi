@@ -10,7 +10,7 @@ import { CopyButton } from "@/components/copy-button";
 import { requireAdmin } from "@/lib/auth/session";
 import { emailsOn } from "@/lib/email/send";
 import { getOrderForOwner } from "@/lib/orders/orders";
-import { firstName, orderName } from "@/lib/orders/status";
+import { firstName, orderName, savedPaise } from "@/lib/orders/status";
 import { formatINR, formatMoment } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Order" };
@@ -92,6 +92,12 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                 <dt>Total</dt>
                 <dd className="font-display text-2xl">{formatINR(order.totalPaise)}</dd>
               </div>
+              {savedPaise(order) > 0 && (
+                <div className="flex justify-between text-sm text-ink-faint">
+                  <dt>Taken off in the sale</dt>
+                  <dd>{formatINR(savedPaise(order))}</dd>
+                </div>
+              )}
               {order.gstPaise > 0 && (
                 <div className="flex justify-between text-sm text-ink-faint">
                   <dt>GST in it</dt>

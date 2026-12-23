@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/session";
 import { FIRST_FIVE } from "@/lib/data/first-five";
 import { getProductsForOwner } from "@/lib/data/products";
+import { SALE, saleOn, salePrice } from "@/lib/sale";
 import { cn, formatINR, isUpcoming, photosOf } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Products" };
@@ -23,6 +24,12 @@ export default async function AdminProducts() {
         <h1 className="font-display text-4xl leading-tight sm:text-5xl">Products</h1>
         <ButtonLink href="/admin/products/new">Add a product</ButtonLink>
       </div>
+      {saleOn() && (
+        <p className="mt-6 max-w-xl leading-relaxed text-ink-soft">
+          The {SALE.name} is on. The shop takes {SALE.percent}% off every price by itself, until the end of {SALE.lastDay}, so keep
+          the usual prices here.
+        </p>
+      )}
 
       {products.length > 0 && (
         <ul className="mt-9 divide-y divide-line border-y border-line">
@@ -37,6 +44,7 @@ export default async function AdminProducts() {
                 </Link>
                 <p className="mt-1 text-[15px] text-ink-soft">
                   {isUpcoming(product) ? "No price yet, so it says Coming soon" : formatINR(product.pricePaise)}
+                  {!isUpcoming(product) && saleOn() && `, ${formatINR(salePrice(product.pricePaise))} in the sale`}
                 </p>
                 {product.stockQty < 0 && (
                   <p className="mt-1 text-sm text-red-600">

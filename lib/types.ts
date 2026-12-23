@@ -34,7 +34,11 @@ export type Product = {
   category: ProductCategory;
   tagline: string;
   description: string;
+  /** What it costs today, with any sale taken off. 0 until it has a price. */
   pricePaise: number;
+  /** What it costs when there's no sale. */
+  usualPaise: number;
+  /** A higher price to show crossed out beside it. */
   compareAtPaise?: number;
   hsnCode: string;
   gstRate: number;
@@ -54,7 +58,9 @@ export type CartLine = {
   productId: string;
   slug: string;
   name: string;
+  /** What the shop last said it costs, and what it costs outside a sale. */
   pricePaise: number;
+  usualPaise: number;
   gstRate: number;
   image?: ProductImage;
   /** What the shop last said it could send. 0 means sold out. */

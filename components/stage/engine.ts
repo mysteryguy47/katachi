@@ -6,6 +6,7 @@ import {
   smoothstep, cross, sub, type Mat4, type Vec3,
 } from "../../lib/form/math.ts";
 import { FOV, LIFT, MM, NIGHT, distanceFor } from "../../lib/form/scene.ts";
+import { finishPrograms, openGraphics, programsReady, startProgram, type Program } from "./graphics.ts";
 import { MOVING, Sharpness, TURNING } from "./pace.ts";
 import {
   LAMP_VERTEX, ROOM_FRAGMENT, ROOM_VERTEX, SOLID_FRAGMENT, SOLID_VERTEX,
@@ -63,7 +64,6 @@ type Options = {
   onLost: () => void;
 };
 
-type Program = { id: WebGLProgram; settings: Map<string, WebGLUniformLocation | null>; at: (name: string) => WebGLUniformLocation | null };
 type Mesh = { vao: WebGLVertexArrayObject; count: number };
 type Crowd = {
   count: number;
@@ -82,19 +82,6 @@ type Crowd = {
 
 /** A phone: smaller lamps, so coarser meshes will do. */
 const isSmall = () => Math.min(window.innerWidth, window.innerHeight) < 600;
-
-/**
- * Remote desktops and the like have no graphics chip, and the processor stands
- * in for it: a frozen page, then a few frames a second. One still picture is
- * the better lamp there.
- */
-function drawnByProcessor(gl: WebGL2RenderingContext): boolean {
-  let name = String(gl.getParameter(gl.RENDERER));
-  // Firefox says outright, and complains when asked the other way.
-  const more = name === "WebKit WebGL" && gl.getExtension("WEBGL_debug_renderer_info");
-  if (more) name = String(gl.getParameter(more.UNMASKED_RENDERER_WEBGL));
-  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
-}
 
 export class Stage {
   private gl: WebGL2RenderingContext;
@@ -150,22 +137,9 @@ export class Stage {
   private last = 0;
   private dead = false;
 
-  /**
-   * Shaders are built away from the page's own thread where the browser knows
-   * how, so nothing stutters while they are.
-   */
   static async create(canvas: HTMLCanvasElement, options: Options): Promise<Stage> {
     const stage = new Stage(canvas, options);
-    const { gl } = stage;
-    const parallel = gl.getExtension("KHR_parallel_shader_compile");
-    if (parallel) {
-      const waiting = Object.values(stage.programs);
-      const enough = performance.now() + 5000;
-      while (
-        performance.now() < enough && !stage.dead &&
-        !waiting.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR))
-      ) await new Promise((next) => setTimeout(next, 16));
-    }
+    await programsReady(stage.gl, stage.programs, () => !stage.dead);
     try {
       stage.build();
     } catch (error) {
@@ -176,22 +150,15 @@ export class Stage {
   }
 
   private constructor(private canvas: HTMLCanvasElement, private options: Options) {
-    const gl = canvas.getContext("webgl2", {
-      alpha: false, antialias: true, depth: true, stencil: false, powerPreference: "high-performance",
-    });
-    if (!gl) throw new Error("WebGL2 is not available");
-    if (drawnByProcessor(gl)) {
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
-      throw new Error("There is no graphics chip here");
-    }
+    const gl = openGraphics(canvas, { antialias: true, depth: true });
     this.gl = gl;
     canvas.addEventListener("webglcontextlost", this.onContextLost);
     this.programs = {
-      lamp: this.program(LAMP_VERTEX, lampFragment(false)),
-      crowd: this.program(LAMP_VERTEX, lampFragment(true)),
-      room: this.program(ROOM_VERTEX, ROOM_FRAGMENT),
-      solid: this.program(SOLID_VERTEX, SOLID_FRAGMENT),
-      sprite: this.program(SPRITE_VERTEX, SPRITE_FRAGMENT),
+      lamp: startProgram(gl, LAMP_VERTEX, lampFragment(false)),
+      crowd: startProgram(gl, LAMP_VERTEX, lampFragment(true)),
+      room: startProgram(gl, ROOM_VERTEX, ROOM_FRAGMENT),
+      solid: startProgram(gl, SOLID_VERTEX, SOLID_FRAGMENT),
+      sprite: startProgram(gl, SPRITE_VERTEX, SPRITE_FRAGMENT),
     };
   }
 
@@ -735,37 +702,9 @@ export class Stage {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SAMPLES, 1, gl.RED, gl.FLOAT, this.radii);
   }
 
-  private program(vertex: string, fragment: string): Program {
-    const { gl } = this;
-    const compile = (type: number, source: string) => {
-      const shader = gl.createShader(type)!;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      return shader;
-    };
-    const vs = compile(gl.VERTEX_SHADER, vertex);
-    const fs = compile(gl.FRAGMENT_SHADER, fragment);
-    const id = gl.createProgram()!;
-    gl.attachShader(id, vs);
-    gl.attachShader(id, fs);
-    gl.linkProgram(id);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    const settings: Program["settings"] = new Map();
-    return { id, settings, at: (name) => settings.get(name) ?? null };
-  }
-
   private build() {
     const { gl } = this;
-    for (const [name, { id, settings }] of Object.entries(this.programs)) {
-      if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error(`Shader "${name}" failed to build: ${gl.getProgramInfoLog(id)}`);
-      // Find every setting now: once there's something to draw, the page would
-      // have to wait for it before getting an answer.
-      for (let i = gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
-        const setting = gl.getActiveUniform(id, i)!.name;
-        settings.set(setting, gl.getUniformLocation(id, setting));
-      }
-    }
+    finishPrograms(gl, this.programs);
     for (const name of ["main", "solid", "tip", "crowdPlace", "crowdShape", "crowdFold", "pool", "halo", "far"]) {
       this.buffers[name] = gl.createBuffer()!;
     }
@@ -791,14 +730,18 @@ export class Stage {
       [[[0.0240, 0.0270], [0.0350, 0.0290], [0.0370, 0.0310], [0.0370, 0.0560], [0.0350, 0.0580], [0.0190, 0.0590]], 6],
       [[[0.0190, 0.0590], [0.0190, 0.0760], [0.0140, 0.0775], [0.0140, 4]], 48],
     ]);
-    this.roomVao = gl.createVertexArray()!;
-
-    this.spriteVao = gl.createVertexArray()!;
-    gl.bindVertexArray(this.spriteVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const corners = (points: number[]) => {
+      const vao = gl.createVertexArray()!;
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      return vao;
+    };
+    // One triangle, large enough to cover the screen.
+    this.roomVao = corners([-1, -1, 3, -1, -1, 3]);
+    this.spriteVao = corners([-1, -1, 1, -1, -1, 1, 1, 1]);
     for (const at of [1, 2]) {
       gl.enableVertexAttribArray(at);
       gl.vertexAttribDivisor(at, 1);

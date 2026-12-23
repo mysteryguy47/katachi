@@ -9,7 +9,7 @@ import { cleanName } from "@/lib/form/form";
 import { SITE } from "@/lib/site";
 import { formatINR } from "@/lib/utils";
 import { UNBOXING } from "./promises";
-import { firstName, orderName } from "./status";
+import { firstName, orderName, savedPaise } from "./status";
 
 const KINDS = { confirmation: "confirmationSentAt", owner: "ownerNotifiedAt", shipped: "shippedSentAt" } as const;
 type Kind = keyof typeof KINDS;
@@ -165,6 +165,7 @@ const filmIt = html`<table role="presentation" width="100%" cellpadding="0" cell
   </tr></table>`;
 const plainFilmIt = `${UNBOXING.title} ${UNBOXING.how} ${UNBOXING.why}`;
 
+const SAVED = "Saved in the sale";
 const totalLabel = (order: Order) => (order.gstPaise > 0 ? "Total, including GST" : "Total");
 
 function receipt(order: Order, items: OrderItem[]) {
@@ -176,6 +177,7 @@ function receipt(order: Order, items: OrderItem[]) {
     ${items.map((item) => row(`${item.productName} × ${item.qty}`, formatINR(item.unitPricePaise * item.qty)))}
     ${row("Delivery", "Free")}
     ${row(totalLabel(order), formatINR(order.totalPaise), true)}
+    ${savedPaise(order) > 0 && row(SAVED, formatINR(savedPaise(order)))}
   </table>
   <p style="margin:24px 0 0;font:16px/1.6 ${raw(SANS)};color:#46536d">Going to<br>${addressLines(order).map((line, i) => html`${i > 0 && raw("<br>")}${line}`)}</p>`;
 }
@@ -185,6 +187,7 @@ const plainReceipt = (order: Order, items: OrderItem[]) =>
     ...items.map((item) => `${item.productName} × ${item.qty}: ${formatINR(item.unitPricePaise * item.qty)}`),
     "Delivery: Free",
     `${totalLabel(order)}: ${formatINR(order.totalPaise)}`,
+    ...(savedPaise(order) > 0 ? [`${SAVED}: ${formatINR(savedPaise(order))}`] : []),
     "",
     "Going to:",
     ...addressLines(order),

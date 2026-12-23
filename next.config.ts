@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
   rewrites: () => [{ source: "/api/razorpay/webhook", destination: "/api/payments/webhook" }],
   async headers() {
     return [
+      // The folder has a number in it, which changes when the pictures do.
+      { source: "/christmas/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       {
         source: "/:path*",
         headers: [

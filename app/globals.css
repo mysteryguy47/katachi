@@ -15,6 +15,14 @@
   }
 }
 
+/* Wider than it's tall: the Christmas town has its wide picture, and its words
+   beside it instead of above it. */
+@custom-variant across {
+  @media (min-aspect-ratio: 1/1) {
+    @slot;
+  }
+}
+
 /* The header while a dark scene is under it. In CSS, not JavaScript, so the
    first paint is right on every page that has one, errors included. */
 @custom-variant night (&:where(body:has([data-stage]) header:not([data-past-stage]), body:has([data-stage]) header:not([data-past-stage]) *));
@@ -256,6 +264,178 @@
 
 @media (prefers-reduced-motion: reduce) {
   .stage-caret {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------- the Christmas town */
+
+/* Where the whole picture is, measured from the screen it's seen through. It
+   covers that screen and a little more, so there's room to look round. Where it
+   has to be cut, the snow at its foot is kept before the sky. What's drawn live
+   follows whatever is decided here. */
+.town-screen {
+  --ratio: 0.75;
+  --foot: 0.95;
+  --wide: calc(max(100cqw, 100cqh * var(--ratio)) * 1.02);
+  --high: calc(var(--wide) / var(--ratio));
+  --left: calc((100cqw - var(--wide)) / 2);
+  --top: min(calc((100cqh - var(--high)) / 2), calc(100cqh - var(--high) * var(--foot)));
+}
+
+/* On a long, low screen it stops growing before the lamps would slip under the
+   header, and leaves the night on its left to the words. */
+@media (min-aspect-ratio: 1/1) {
+  .town-screen {
+    --ratio: calc(2400 / 1650);
+    --foot: 0.86;
+    --wide: min(calc(max(100cqw, 100cqh * var(--ratio)) * 1.02), 195cqh);
+    --left: max(calc((100cqw - var(--wide)) / 2), calc(100cqw - var(--wide) * 0.99));
+  }
+}
+
+.town {
+  position: absolute;
+  left: var(--left);
+  top: var(--top);
+  width: var(--wide);
+  height: var(--high);
+}
+
+/* There, its edge melts into the night. */
+.town-edge {
+  --fade: clamp(0px, calc((var(--left) + 1cqw) * 3.5), 26cqw);
+  background-image: linear-gradient(
+    to right,
+    var(--color-night) var(--left),
+    rgb(2 4 13 / 0.68) calc(var(--left) + var(--fade) * 0.36),
+    rgb(2 4 13 / 0) calc(var(--left) + var(--fade))
+  );
+}
+
+.town-title {
+  font-size: min(13.2cqw, 7.4cqh, 4.5rem);
+}
+
+@media (min-width: 40rem) and (max-aspect-ratio: 1/1) {
+  .town-title {
+    font-size: min(7.6cqw, 7.4cqh, 4.5rem);
+  }
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .town-title {
+    /* As much room as there is before the flower of light. */
+    --start: calc(max(0px, (100cqw - 80rem) / 2) + 2rem);
+    --free: calc(var(--left) + var(--wide) * 0.42 - 1.5rem - var(--start));
+    font-size: min(calc(var(--free) / 5.2), 13.5cqh, 5.5rem);
+
+    @variant low {
+      font-size: min(calc(var(--free) / 5.2), 12cqh, 15svh);
+    }
+  }
+}
+
+/* Lit like everything else: a moment after the page arrives, and not all at once. */
+.town-number {
+  color: var(--color-glow);
+  text-shadow: 0 0 0.5em rgb(246 192 120 / 0.42);
+  animation: town-number 1.5s 0.7s linear both;
+}
+
+@keyframes town-number {
+  0%, 9%, 16% {
+    color: color-mix(in srgb, var(--color-glow) 45%, var(--color-night));
+    text-shadow: 0 0 0.5em rgb(246 192 120 / 0);
+  }
+  12%, 30%, 100% {
+    color: var(--color-glow);
+  }
+  60%, 100% {
+    text-shadow: 0 0 0.5em rgb(246 192 120 / 0.42);
+  }
+}
+
+.town-lit {
+  animation: town-lit 1.4s ease-out both;
+}
+
+@keyframes town-lit {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A lamp's switch is as large as the lamp, and never smaller than a thumb. */
+.town-lamp {
+  position: absolute;
+  left: calc(var(--x) * var(--wide));
+  top: calc(var(--y) * var(--high));
+  width: max(3rem, calc(var(--r) * 2 * var(--wide)));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+
+/* Its price tag hangs from it, or stands on it. It's in a row as wide as the
+   screen, between two spaces that give way in proportion: over the lamp in the
+   middle of the screen, and never off the edge of it, however long the name. */
+.town-tag {
+  --over: calc(var(--left) + var(--x) * var(--wide));
+  --at: max(calc(6.75rem - var(--top)), calc(var(--y) * var(--high) + var(--hangs) * var(--r) * var(--wide)));
+  position: absolute;
+  z-index: 1;
+  left: calc(1rem - var(--left));
+  top: var(--at);
+  width: calc(100cqw - 2rem);
+  display: flex;
+  /* However many lines a name takes, it stays clear of the menu. */
+  translate: 0 max(-85%, calc(4.75rem - var(--top) - var(--at)));
+  opacity: 0;
+  visibility: hidden;
+  /* It waits for the pointer to cross the gap. */
+  transition: opacity 0.3s 0.25s, visibility 0.3s 0.25s;
+}
+
+.town-tag[data-below] {
+  translate: 0 -15%;
+}
+
+.town-tag::before,
+.town-tag::after {
+  content: "";
+  flex: 0 1 max(0px, calc(var(--over) - 1rem));
+}
+
+.town-tag::after {
+  flex-basis: max(0px, calc(100cqw - 1rem - var(--over)));
+}
+
+[data-tagged] > .town-tag,
+:has(> .town-lamp:focus-visible) > .town-tag,
+.town-tag:focus-within {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+@media (hover: hover) {
+  /* One at a time. */
+  .town-lamps:has(> :hover) > :not(:hover) > .town-tag {
+    opacity: 0;
+    visibility: hidden;
+    transition-delay: 0s;
+  }
+
+  .town-lamps > :hover > .town-tag {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .town-number,
+  .town-lit {
     animation: none;
   }
 }

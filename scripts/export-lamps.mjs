@@ -10,7 +10,7 @@ const out = path.join(import.meta.dirname, "../public/lamps");
 mkdirSync(out, { recursive: true });
 
 const NIGHT = "#03060f";
-const LAMPS = { lotus: "lotus", "the-wave": "the-wave", stoned: "stoned", "black-hole": "black-hole", pagoda: "pagoda" };
+const LAMPS = { lotus: "lotus", "the-wave": "the-wave", pebble: "stoned", "black-hole": "black-hole", pagoda: "pagoda" };
 
 await Promise.all(
   Object.entries(LAMPS).flatMap(([slug, file]) =>

@@ -3,6 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { formatINR, photosOf } from "@/lib/utils";
+import { priceAt, SALE } from "@/lib/sale";
 import { MAX_QTY, type CartLine, type Product } from "@/lib/types";
 import { useReady } from "@/lib/use-ready";
 
@@ -10,17 +11,21 @@ const KEY = "katachi:cart";
 const EMPTY: CartLine[] = [];
 
 const savedCart = z.array(
-  z.object({
-    productId: z.string().min(1),
-    slug: z.string().min(1),
-    name: z.string(),
-    pricePaise: z.number().int().nonnegative(),
-    gstRate: z.number().min(0).max(100).default(18),
-    image: z.object({ url: z.string(), alt: z.string().optional() }).optional().catch(undefined),
-    available: z.number().int().min(0).default(MAX_QTY),
-    qty: z.number().int().min(1).transform((qty) => Math.min(qty, MAX_QTY)),
-    note: z.string().optional(),
-  }),
+  z
+    .object({
+      productId: z.string().min(1),
+      slug: z.string().min(1),
+      name: z.string(),
+      pricePaise: z.number().int().nonnegative(),
+      usualPaise: z.number().int().nonnegative().optional(),
+      gstRate: z.number().min(0).max(100).default(18),
+      image: z.object({ url: z.string(), alt: z.string().optional() }).optional().catch(undefined),
+      available: z.number().int().min(0).default(MAX_QTY),
+      qty: z.number().int().min(1).transform((qty) => Math.min(qty, MAX_QTY)),
+      note: z.string().optional(),
+    })
+    // Carts from before the first sale don't say what a price usually is.
+    .transform((line) => ({ ...line, usualPaise: line.usualPaise ?? line.pricePaise })),
 );
 
 /**
@@ -76,6 +81,16 @@ function subscribe(listener: () => void) {
 
 const clamp = (qty: number, available: number) => Math.max(1, Math.min(MAX_QTY, available, Math.round(qty)));
 
+type Priced = Pick<CartLine, "pricePaise" | "usualPaise">;
+
+/** Why something doesn't cost what it did when they put it in. */
+function priceNote(before: Priced, now: Priced) {
+  if (now.pricePaise === before.pricePaise) return undefined;
+  if (now.pricePaise < now.usualPaise && before.pricePaise === now.usualPaise) return `Now ${SALE.percent}% off, in our ${SALE.name}.`;
+  if (before.pricePaise < before.usualPaise && now.pricePaise === before.usualPaise) return `Our ${SALE.name} has ended, so this is back to its usual price.`;
+  return `The price has changed from ${formatINR(before.pricePaise)}.`;
+}
+
 /** Asks the shop for today's prices and stock, and says what's different. */
 async function refresh() {
   const ids = read().map((line) => line.productId);
@@ -91,9 +106,7 @@ async function refresh() {
       const note =
         product.available > 0 && qty < line.qty
           ? `We can send ${qty} right now, so we’ve changed the number.`
-          : product.pricePaise !== line.pricePaise
-            ? `The price has changed from ${formatINR(line.pricePaise)}.`
-            : undefined;
+          : priceNote(line, product);
       return { ...line, ...product, image: product.image, qty, note };
     }),
   );
@@ -104,7 +117,8 @@ function addItem(product: Product, qty = 1) {
     productId: product.id,
     slug: product.slug,
     name: product.name,
-    pricePaise: product.pricePaise,
+    pricePaise: priceAt(product.usualPaise),
+    usualPaise: product.usualPaise,
     gstRate: product.gstRate,
     image: photosOf(product)[0],
     available: product.available,
@@ -145,6 +159,8 @@ export function useCart() {
       buyable,
       count: buyable.reduce((sum, l) => sum + l.qty, 0),
       subtotalPaise: buyable.reduce((sum, l) => sum + l.qty * l.pricePaise, 0),
+      /** What the sale has taken off that. */
+      savedPaise: buyable.reduce((sum, l) => sum + l.qty * (l.usualPaise - l.pricePaise), 0),
       addItem, removeItem, setQty, refresh,
     };
   }, [loaded, lines]);

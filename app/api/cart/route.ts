@@ -7,8 +7,8 @@ export async function GET(request: Request) {
   const products = await getProductsByIds(ids);
   return Response.json(
     products.map((product) => {
-      const { id, slug, name, pricePaise, gstRate, available } = product;
-      return { productId: id, slug, name, pricePaise, gstRate, available, image: photosOf(product)[0] };
+      const { id, slug, name, pricePaise, usualPaise, gstRate, available } = product;
+      return { productId: id, slug, name, pricePaise, usualPaise, gstRate, available, image: photosOf(product)[0] };
     }),
     { headers: { "Cache-Control": "no-store" } },
   );

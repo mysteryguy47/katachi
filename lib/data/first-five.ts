@@ -1,9 +1,10 @@
 /**
  * The five lamps Katachi opens with. They're shown on the home page before
- * they're in the shop; once a product with the same slug is added in the
- * admin, its price and link appear here by themselves.
+ * they're in the shop. Once one is added in the admin, what the owner calls
+ * it, says about it and charges for it appears there by itself.
  */
 export type FirstLamp = {
+  /** Its address in the shop, which stays the same whatever the owner calls it. */
   slug: string;
   name: string;
   designer: string;
@@ -30,7 +31,7 @@ export const FIRST_FIVE: FirstLamp[] = [
     alt: "A black rounded frame with a layered wave of light along its lower edge.",
   },
   {
-    slug: "stoned",
+    slug: "pebble",
     name: "Stoned",
     designer: "Ikigaiform",
     line: "A pleated shade, balanced on a pebble.",

@@ -254,9 +254,10 @@ void main() {
 // ---------------------------------------------------- the room and the table
 
 export const ROOM_VERTEX = `${HEAD}
+layout(location = 0) in vec2 aCorner;
 out vec2 vNdc;
 void main() {
-  vNdc = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  vNdc = aCorner;
   gl_Position = vec4(vNdc, 0.9999, 1.0);
 }
 `;

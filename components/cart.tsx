@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { useUnfinishedOrder } from "@/components/checkout/use-unfinished-order";
+import { Saved, Was } from "@/components/price";
 import { ProductVisual } from "@/components/product-visual";
 import { ButtonLink } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
@@ -16,7 +17,7 @@ import { cn, formatINR } from "@/lib/utils";
 const TITLE = "font-display text-[clamp(2.5rem,10vw,4.5rem)] leading-[1.08]";
 
 export function Cart() {
-  const { loaded, lines, buyable, subtotalPaise, setQty, removeItem, refresh } = useCart();
+  const { loaded, lines, buyable, subtotalPaise, savedPaise, setQty, removeItem, refresh } = useCart();
   useUnfinishedOrder();
   useEffect(() => void refresh(), [refresh]);
 
@@ -50,6 +51,7 @@ export function Cart() {
             <span className="text-ink-soft">Total</span>
             <span className="font-display text-3xl">{formatINR(subtotalPaise)}</span>
           </div>
+          <Saved paise={savedPaise} />
           <p className="mt-3 text-sm leading-relaxed text-ink-soft">
             Delivery is free, anywhere in India.{SITE.gstin && " Prices include GST."}
           </p>
@@ -83,7 +85,10 @@ function Line({
             <Link href={`/products/${line.slug}`} className="break-words font-display text-xl leading-tight hover:underline sm:text-2xl">
               {line.name}
             </Link>
-            <p className="mt-1 text-sm text-ink-soft">{formatINR(line.pricePaise)} each</p>
+            <p className="mt-1 text-sm text-ink-soft">
+              {formatINR(line.pricePaise)}
+              {line.usualPaise > line.pricePaise && <Was paise={line.usualPaise} />} each
+            </p>
             {line.note && <p className="mt-1 text-sm text-ink">{line.note}</p>}
           </div>
           <button

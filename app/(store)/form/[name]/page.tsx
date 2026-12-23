@@ -7,6 +7,9 @@ import { sharedName } from "./shared-name";
 
 /** A shared link: the home page, already lit with the name in the address. */
 
+// Made again within the hour, so a sale that ends leaves the page too.
+export const revalidate = 3600;
+
 export const viewport: Viewport = { themeColor: NIGHT };
 
 // Each name is drawn the first time someone opens it, then kept.

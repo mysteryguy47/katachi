@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch, type Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,11 @@ import { Toggle } from "@/components/ui/toggle";
 import { addProduct, updateProduct } from "@/lib/actions/products";
 import type { OwnedProduct } from "@/lib/data/products";
 import { newProductSchema, type ProductDraft, type ProductInput } from "@/lib/products/input";
+import { SALE, salePrice } from "@/lib/sale";
 import { SITE } from "@/lib/site";
 import { useReady } from "@/lib/use-ready";
+import { useSale } from "@/lib/use-sale";
+import { formatINR } from "@/lib/utils";
 import { PhotoPicker } from "./photo-picker";
 import { PROBLEM, useChange } from "./use-change";
 
@@ -20,7 +23,7 @@ type Props = {
   /** The one being changed, or none for a new one. */
   product?: OwnedProduct;
   /** What we already know about a new one. */
-  start?: Pick<ProductDraft, "name" | "tagline">;
+  start?: Pick<ProductDraft, "name" | "tagline"> & { slug: string };
   canUpload: boolean;
 };
 
@@ -70,7 +73,7 @@ export function ProductForm({ product, start, canUpload }: Props) {
   const save = () => {
     // What was typed goes up as it is; the server reads it with the same rules.
     const draft = form.getValues();
-    if (!product) return run(() => addProduct(draft), ({ id }) => router.replace(`/admin/products/${id}`));
+    if (!product) return run(() => addProduct(draft, start?.slug), ({ id }) => router.replace(`/admin/products/${id}`));
     run(
       () => updateProduct(product.id, draft, discarded.current),
       () => {
@@ -136,6 +139,7 @@ export function ProductForm({ product, start, canUpload }: Props) {
             </>
           )}
         </div>
+        <InTheSale control={control} />
       </Part>
 
       <Part title="Facts">
@@ -204,6 +208,19 @@ export function ProductForm({ product, start, canUpload }: Props) {
         </div>
       </div>
     </form>
+  );
+}
+
+/** So nobody takes the sale off twice: the price they type is the usual one. */
+function InTheSale({ control }: { control: Control<ProductDraft, unknown, ProductInput> }) {
+  const typed = Number(useWatch({ control, name: "price" }));
+  const usualPaise = Number.isInteger(typed) && typed > 0 ? typed * 100 : 0;
+  if (!useSale(false)) return null;
+  return (
+    <p className="max-w-xl text-[15px] leading-relaxed text-ink-soft">
+      Type the usual price. Until the end of {SALE.lastDay} the shop takes {SALE.percent}% off by itself
+      {usualPaise > 0 ? `, so this one sells for ${formatINR(salePrice(usualPaise))}, with ${formatINR(usualPaise)} crossed out.` : "."}
+    </p>
   );
 }
 

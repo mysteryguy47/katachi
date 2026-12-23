@@ -31,7 +31,13 @@ const MAX_PIXELS = 5.6e6;
 
 export async function mountStage(
   parts: StageParts,
-  options: { reducedMotion: boolean; onReady: () => void; onLost: () => void; onStory: (story: number) => void },
+  options: {
+    reducedMotion: boolean;
+    onReady: () => void;
+    onLost: () => void;
+    /** Whether whoever is looking has moved on from the opening words, or hasn't got there yet. */
+    onAway: (away: boolean) => void;
+  },
 ): Promise<StageHandle> {
   const { root, canvas, slot, words } = parts;
   const labels = new Labels(parts.marks, parts.tags);
@@ -53,6 +59,7 @@ export async function mountStage(
   // --------------------------------------------------- layout and scroll
 
   const chapters = new Chapters(root);
+  let onScreen = true;
   let narrow = false;
   let named = false;
   let size = "";
@@ -82,7 +89,7 @@ export async function mountStage(
     // With reduced motion the camera cuts between chapters instead of moving.
     stage.setStory(options.reducedMotion ? STILLS[Math.round(clamp(story, 0, 6))] : story);
     stage.setCeiling(chapters.foot);
-    options.onStory(story);
+    options.onAway(!onScreen || story > 0.35);
   };
 
   // --------------------------------------------------------------- input
@@ -112,12 +119,12 @@ export async function mountStage(
 
   // ------------------------------------------------------- run or rest
 
-  let onScreen = true;
   const run = () => (onScreen && !document.hidden ? stage.start() : stage.stop());
 
-  const observer = new IntersectionObserver(([entry]) => {
-    onScreen = entry.isIntersecting;
+  const observer = new IntersectionObserver((entries) => {
+    onScreen = entries[entries.length - 1].isIntersecting;
     run();
+    scroll();
   });
   const sizes = new ResizeObserver(measure);
 

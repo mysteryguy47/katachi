@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { getBlobToken } from "@/lib/blob/token";
+import { FIRST_FIVE } from "@/lib/data/first-five";
 import { db } from "@/lib/db";
 import { orderItems, products } from "@/lib/db/schema";
 import { newProductSchema, productSchema, shelfSchema, type ProductDraft } from "@/lib/products/input";
@@ -26,12 +27,14 @@ const toRow = ({ price, oldPrice, ...details }: z.output<typeof productSchema>) 
   compareAtPaise: oldPrice ? oldPrice * 100 : null,
 });
 
-export async function addProduct(draft: ProductDraft) {
+/** `start` is the one of the first five it's for, which it stays even under another name. */
+export async function addProduct(draft: ProductDraft, start?: string) {
   return change(async () => {
     const { stockQty, isActive, ...details } = parse(newProductSchema, draft);
+    const wanted = FIRST_FIVE.find((lamp) => lamp.slug === start || slugOf(lamp.name) === slugOf(details.name));
     const [added] = await db
       .insert(products)
-      .values({ ...toRow(details), slug: await freeSlug(details.name), stockQty, isActive })
+      .values({ ...toRow(details), slug: await freeSlug(wanted?.slug ?? slugOf(details.name)), stockQty, isActive })
       .returning({ id: products.id });
     return added;
   });
@@ -90,15 +93,17 @@ export async function deleteProduct(productId: string): Promise<Result> {
 
 /* ------------------------------------------------------------------- parts */
 
-/** "Black Hole" → "black-hole", or "black-hole-2" if that's taken. */
-async function freeSlug(name: string) {
-  const base =
-    name
-      .normalize("NFKD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") || "piece"; // a name in another alphabet
+/** "Black Hole" → "black-hole". */
+const slugOf = (name: string) =>
+  name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "piece"; // a name in another alphabet
+
+/** The same, or "black-hole-2" if that's taken. */
+async function freeSlug(base: string) {
   const rows = await db.select({ slug: products.slug }).from(products).where(like(products.slug, `${base}%`));
   const taken = new Set(rows.map((row) => row.slug));
   let slug = base;

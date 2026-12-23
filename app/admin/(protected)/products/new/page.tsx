@@ -17,7 +17,7 @@ export default async function NewProduct({ searchParams }: PageProps<"/admin/pro
         Products
       </Link>
       <h1 className="mt-4 font-display text-4xl leading-tight sm:text-5xl">{lamp ? `Add ${lamp.name}` : "Add a product"}</h1>
-      <ProductForm key={lamp?.slug} start={lamp && { name: lamp.name, tagline: lamp.line }} canUpload={Boolean(getBlobToken())} />
+      <ProductForm key={lamp?.slug} start={lamp && { slug: lamp.slug, name: lamp.name, tagline: lamp.line }} canUpload={Boolean(getBlobToken())} />
     </div>
   );
 }

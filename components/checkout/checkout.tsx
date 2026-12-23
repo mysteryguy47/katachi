@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { SignInPanel } from "@/components/auth/sign-in-panel";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { Saved } from "@/components/price";
 import { ButtonLink } from "@/components/ui/button";
 import { Waiting } from "@/components/waiting";
 import { useCart } from "@/lib/cart";
@@ -21,12 +22,14 @@ const LAST_TRY = {
 };
 
 export function Checkout({ open, known }: { open: boolean; known: Known | null }) {
-  const { loaded, lines, buyable, subtotalPaise, refresh } = useCart();
+  const { loaded, lines, buyable, subtotalPaise, savedPaise, refresh } = useCart();
   const soldOut = lines.length > 0 && buyable.length === 0;
 
   const lastTry = useUnfinishedOrder();
   const notice = lastTry && LAST_TRY[lastTry.state];
-  useEffect(() => void refresh(), [refresh]);
+  /** Whether the notes beside the lines are news, and not what the cart has already said. */
+  const [checked, setChecked] = useState(false);
+  useEffect(() => void refresh().then(() => setChecked(true)), [refresh]);
   useEffect(() => {
     // They were at the bottom of a form that has just gone, and the message is at the top.
     if (soldOut) window.scrollTo({ top: 0, behavior: "instant" });
@@ -94,6 +97,7 @@ export function Checkout({ open, known }: { open: boolean; known: Known | null }
               <li key={line.productId} className="flex justify-between gap-6">
                 <span className="min-w-0 break-words text-ink-soft">
                   {line.name} × {line.qty}
+                  {checked && line.note && <span className="mt-1 block text-sm text-ink">{line.note}</span>}
                 </span>
                 <span>{formatINR(line.pricePaise * line.qty)}</span>
               </li>
@@ -103,6 +107,7 @@ export function Checkout({ open, known }: { open: boolean; known: Known | null }
             <span>Total</span>
             <span className="font-display text-3xl">{formatINR(subtotalPaise)}</span>
           </div>
+          <Saved paise={savedPaise} />
           <p className="mt-2 flex justify-between gap-6 text-sm text-ink-faint">
             <span>
               Delivery is free

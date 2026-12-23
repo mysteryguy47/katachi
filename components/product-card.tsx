@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { Price } from "@/components/price";
 import { ProductVisual } from "@/components/product-visual";
 import type { Product } from "@/lib/types";
-import { formatINR, isUpcoming, photosOf } from "@/lib/utils";
+import { isUpcoming, photosOf } from "@/lib/utils";
 
 export function ProductCard({ product, priority }: { product: Product; priority?: boolean }) {
   const upcoming = isUpcoming(product);
@@ -25,7 +26,11 @@ export function ProductCard({ product, priority }: { product: Product; priority?
       </div>
       <h3 className="mt-4 font-display text-xl leading-tight sm:text-2xl">{product.name}</h3>
       <p className="mt-1.5 hidden text-[15px] leading-relaxed text-ink-soft sm:block">{product.tagline}</p>
-      {!upcoming && <p className="mt-2 text-[15px] text-ink">{formatINR(product.pricePaise)}</p>}
+      {!upcoming && (
+        <p className="mt-2 text-[15px] text-ink">
+          <Price product={product} />
+        </p>
+      )}
     </Link>
   );
 }

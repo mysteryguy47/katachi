@@ -37,6 +37,10 @@ export const returnsStock = (from: OrderStatus, to: OrderStatus) =>
 export const orderName = (order: Pick<Order, "number" | "orderNumber">) =>
   order.number === null ? order.orderNumber : `#${String(order.number).padStart(6, "0")}`;
 
+/** What a sale took off an order. */
+export const savedPaise = ({ subtotalPaise, shippingPaise, totalPaise }: Pick<Order, "subtotalPaise" | "shippingPaise" | "totalPaise">) =>
+  Math.max(0, subtotalPaise + shippingPaise - totalPaise);
+
 const TITLES = /^(mr|mrs|ms|miss|dr|prof|shri|sri|smt|er|ca|adv|col|capt|maj|lt)\.?$/i;
 
 /** "Dr. Ayush Khurana" → "Ayush". */

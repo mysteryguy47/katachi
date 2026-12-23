@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Kanji } from "@/components/logo";
 import type { Order, OrderItem, OrderStatus } from "@/lib/db/schema";
-import { STATUS } from "@/lib/orders/status";
+import { savedPaise, STATUS } from "@/lib/orders/status";
 import { cn, formatDay, formatINR } from "@/lib/utils";
 
 const STEPS: OrderStatus[] = ["paid", "processing", "shipped", "delivered"];
@@ -54,6 +54,12 @@ export function OrderDetails({ order, items }: { order: Order; items: OrderItem[
               <dt>Total</dt>
               <dd className="font-display text-3xl">{formatINR(order.totalPaise)}</dd>
             </div>
+            {savedPaise(order) > 0 && (
+              <div className="flex justify-between text-sm text-ink-faint">
+                <dt>Saved in the sale</dt>
+                <dd>{formatINR(savedPaise(order))}</dd>
+              </div>
+            )}
             {order.gstPaise > 0 && (
               <div className="flex justify-between text-sm text-ink-faint">
                 <dt>Includes GST</dt>

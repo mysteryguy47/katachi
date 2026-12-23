@@ -5,6 +5,7 @@ import { ArrowDown, Pause, Play } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cleanName, facts, formFromName, graphemes, nameLetters } from "@/lib/form/form";
 import { emWidth } from "@/lib/form/width";
+import { onScreen } from "@/lib/on-screen";
 import { useReady } from "@/lib/use-ready";
 import { cn } from "@/lib/utils";
 import type { StageHandle } from "./controller";
@@ -56,12 +57,16 @@ export function HomeStage({ initialName }: { initialName?: string }) {
 
   useEffect(() => {
     let cancelled = false;
+    const waiting = new AbortController();
     const again = () => setAttempt(attempt + 1);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     (async () => {
       // Let the page paint and become usable before asking for the GPU.
       await new Promise((ready) => requestAnimationFrame(() => setTimeout(ready, 60)));
+      // The Christmas town may stand above it, and has the graphics to itself
+      // until it's lit, or until they set off down the page.
+      if (!cancelled && root.current) await Promise.race([onScreen(root.current, "-2%", waiting.signal), wait(9000)]);
       if (cancelled || !root.current || !canvas.current || !slot.current || !words.current || !marks.current || !tags.current) return;
       // Someone who has been here before finds their own lamp waiting.
       const saved = initialName || attempt > 0 ? "" : rememberedName();
@@ -91,7 +96,7 @@ export function HomeStage({ initialName }: { initialName?: string }) {
               else if (document.hidden) document.addEventListener("visibilitychange", again, { once: true });
               else again();
             },
-            onStory: (story) => setAway(story > 0.35),
+            onAway: setAway,
           },
         );
         if (cancelled) return mounted.dispose();
@@ -106,6 +111,7 @@ export function HomeStage({ initialName }: { initialName?: string }) {
 
     return () => {
       cancelled = true;
+      waiting.abort();
       document.removeEventListener("visibilitychange", again);
       stage.current?.dispose();
       stage.current = null;
@@ -421,8 +427,11 @@ function NameField({
       <label htmlFor={id} className="sr-only">
         A name to turn into a lamp
       </label>
+      {/* The line is tall enough for the letters, and hangs over a little so that
+          it takes no more room. In a shorter one Chrome lets the text slide, and a
+          finger that lands on it moves that and not the page. */}
       <div
-        className="relative inline-grid max-w-full border-b border-paper/30 font-display leading-[1.25] transition-[font-size,border-color,box-shadow] duration-200 focus-within:border-glow focus-within:shadow-[0_1px_0_var(--color-glow)]"
+        className="relative inline-grid max-w-full border-b border-paper/30 font-display leading-[1.36] *:-my-[0.055em] transition-[font-size,border-color,box-shadow] duration-200 focus-within:border-glow focus-within:shadow-[0_1px_0_var(--color-glow)]"
         style={{ fontSize: `min(8.5rem, 23cqi, 24svh, ${(100 / width).toFixed(2)}cqi)` }}
       >
         <span aria-hidden className="invisible col-start-1 row-start-1 min-w-[2.4em] whitespace-pre pr-[0.12em]">

@@ -2,13 +2,18 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AddToCartButton } from "@/components/add-to-cart-button";
 import { FilmIt } from "@/components/film-it";
+import { Price, WhileOnSale } from "@/components/price";
 import { ProductGallery } from "@/components/product-gallery";
 import { ButtonLink } from "@/components/ui/button";
 import { FIRST_FIVE } from "@/lib/data/first-five";
 import { getProductBySlug, getProducts } from "@/lib/data/products";
+import { SALE, saleOn } from "@/lib/sale";
 import { SITE } from "@/lib/site";
 import type { Product } from "@/lib/types";
-import { formatDimensions, formatINR, formatWeight, isUpcoming, photosOf } from "@/lib/utils";
+import { formatDimensions, formatWeight, isUpcoming, photosOf } from "@/lib/utils";
+
+// Made again within the hour, so a sale that ends leaves the page too.
+export const revalidate = 3600;
 
 export async function generateStaticParams() {
   return (await getProducts()).map((p) => ({ slug: p.slug }));
@@ -76,15 +81,16 @@ export default async function ProductPage({ params }: PageProps<"/products/[slug
           ) : (
             <>
               <p className="mt-7 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="font-display text-3xl">{formatINR(product.pricePaise)}</span>
-                {product.compareAtPaise && product.compareAtPaise > product.pricePaise && (
-                  <s className="text-ink-faint">
-                    <span className="sr-only">was </span>
-                    {formatINR(product.compareAtPaise)}
-                  </s>
-                )}
+                <span>
+                  <Price product={product} className="font-display text-3xl" />
+                </span>
                 <span className="text-sm text-ink-faint">{SITE.gstin && "including GST, "}with free delivery</span>
               </p>
+              <WhileOnSale whenMade={saleOn()}>
+                <p className="mt-2 font-hand text-xl leading-snug text-red-600">
+                  {SALE.percent}% off for Christmas, until {SALE.lastDay}.
+                </p>
+              </WhileOnSale>
               <div className="mt-7">
                 <AddToCartButton product={product} />
               </div>
@@ -137,6 +143,7 @@ function forSearch(product: Product) {
       url,
       priceCurrency: "INR",
       price: (product.pricePaise / 100).toFixed(2),
+      ...(product.pricePaise < product.usualPaise && { priceValidUntil: new Date(SALE.until).toISOString() }),
       availability: `https://schema.org/${product.available > 0 ? "InStock" : "OutOfStock"}`,
       itemCondition: "https://schema.org/NewCondition",
       shippingDetails: {
