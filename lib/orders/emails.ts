@@ -3,9 +3,10 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { orderItems, orders, type Order, type OrderItem } from "@/lib/db/schema";
 import { html } from "@/lib/email/html";
-import { emailsOn, ownerEmail, sendEmail } from "@/lib/email/send";
+import { emailsOn, sendEmail, type Email } from "@/lib/email/send";
 import { cardPath, CARD_SIZE } from "@/lib/form/card";
 import { cleanName } from "@/lib/form/form";
+import { ownerEmails } from "@/lib/owners";
 import { SITE } from "@/lib/site";
 import { formatINR } from "@/lib/utils";
 import { UNBOXING } from "./promises";
@@ -45,10 +46,9 @@ async function once(kind: Kind, orderId: string, send: (order: Order, items: Ord
 export async function sendOrderEmails({ id, status }: Order) {
   // Once we've started printing it, "thank you for your order" is old news.
   if (!emailsOn || (status !== "pending_payment" && status !== "paid")) return true;
-  const owner = ownerEmail;
   const sent = await Promise.all([
     once("confirmation", id, confirm),
-    !owner || once("owner", id, (order, items) => tellOwner(owner, order, items)),
+    !ownerEmails.length || once("owner", id, tellOwners),
   ]);
   return sent.every(Boolean);
 }
@@ -112,11 +112,10 @@ async function shipped(order: Order, items: OrderItem[]) {
   });
 }
 
-async function tellOwner(to: string, order: Order, items: OrderItem[]) {
+async function tellOwners(order: Order, items: OrderItem[]) {
   const what = items.map((item) => `${item.productName} × ${item.qty}`).join(", ");
   const link = `${SITE.url}/admin/orders/${order.id}`;
-  await sendEmail({
-    to,
+  const missed = await writeToEach(ownerEmails, {
     subject: `New order ${orderName(order)}: ${what}, ${formatINR(order.totalPaise)}`,
     html: letter({
       preview: `${order.contactName}, ${order.shippingCity}`,
@@ -126,13 +125,26 @@ async function tellOwner(to: string, order: Order, items: OrderItem[]) {
     }),
     text: [`New order ${orderName(order)}`, plainReceipt(order, items), `${order.contactPhone}, ${order.contactEmail}`, link].join("\n\n"),
   });
+  // One of them knowing is enough. If nobody does, it's worth trying again.
+  if (missed.length === ownerEmails.length) throw new Error(missed[0].why);
+  for (const { to, why } of missed) console.error(`News of orders isn't reaching ${to}:`, why);
 }
 
-/** So the owner can see for themselves that email works. */
-export async function sendTestEmail(to: string) {
+/**
+ * Writes to each of them on their own, so one wrong address can't keep it from
+ * the others. Answers with whoever it didn't reach, and why.
+ */
+async function writeToEach(people: string[], email: Omit<Email, "to" | "toName">) {
+  const tries = await Promise.allSettled(people.map((to) => sendEmail({ ...email, to })));
+  return tries.flatMap((went, i) =>
+    went.status === "rejected" ? [{ to: people[i], why: went.reason instanceof Error ? went.reason.message : "It didn’t go out." }] : [],
+  );
+}
+
+/** So the owners can see for themselves that email works. */
+export async function sendTestEmail(people: string[]) {
   const intro = "If you’re reading this, order emails will reach your customers.";
-  await sendEmail({
-    to,
+  return writeToEach(people, {
     subject: "A test from your Katachi shop",
     html: letter({ preview: intro, picture: "Katachi", body: html`${heading("Email works.")}${paragraph(intro)}` }),
     text: `Email works.\n\n${intro}`,

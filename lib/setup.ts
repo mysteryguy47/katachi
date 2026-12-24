@@ -2,7 +2,8 @@ import "server-only";
 import { getBlobToken } from "@/lib/blob/token";
 import { hasDatabase } from "@/lib/db";
 import { isAuthConfigured } from "@/lib/auth/session";
-import { emailsOn, ownerEmail } from "@/lib/email/send";
+import { emailsOn } from "@/lib/email/send";
+import { ownerEmails } from "@/lib/owners";
 import { SITE } from "@/lib/site";
 import { paymentsOpen, webhookHasKey } from "@/lib/zoho/payments";
 
@@ -24,7 +25,7 @@ export function setupSteps(): SetupStep[] {
       how: `Set ZOHO_PAYMENTS_WEBHOOK_SIGNING_KEY to the signing key of the webhook that writes to ${SITE.url}. With it, we can tell Zoho’s messages from anyone else’s.`,
     },
     { name: "Emails to customers", done: emailsOn, how: "Set ZEPTOMAIL_TOKEN and EMAIL_FROM. Until then nobody gets an email about their order." },
-    { name: "New-order emails to you", done: emailsOn && Boolean(ownerEmail), how: "Set OWNER_EMAIL to the address you read." },
+    { name: "New-order emails to you", done: emailsOn && ownerEmails.length > 0, how: "Set OWNER_EMAIL to the address you read. For more people, put commas between their addresses." },
     { name: "Photo uploads", done: Boolean(getBlobToken()), how: "Connect the Blob store under Storage. Until then products can’t have photos." },
   ];
 }

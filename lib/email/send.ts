@@ -7,8 +7,6 @@ const from = process.env.EMAIL_FROM;
 const endpoint = process.env.ZEPTOMAIL_URL || "https://cpaas.zoho.in/v1.1/email";
 
 export const emailsOn = Boolean(token && from);
-/** Where new orders are announced. */
-export const ownerEmail = process.env.OWNER_EMAIL;
 
 export type Email = { to: string; toName?: string; subject: string; html: string; text: string };
 
@@ -37,5 +35,20 @@ export async function sendEmail({ to, toName, subject, html, text }: Email) {
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new Error(`Zoho wouldn’t send it (${response.status}): ${(await response.text()).slice(0, 300)}`);
+  if (response.ok) return;
+  const answer = await response.text();
+  throw new Error(`Zoho wouldn’t send it. It said: “${reasonIn(answer) || `status ${response.status}`}”.`, { cause: answer.slice(0, 600) });
+}
+
+type Trouble = { message?: string; inner_error?: { message?: string } };
+
+/** Zoho's reason, in its own words. It keeps the useful part well inside its answer. */
+function reasonIn(answer: string) {
+  try {
+    const { error } = JSON.parse(answer) as { error?: Trouble & { details?: Trouble[] } };
+    const details = error?.details?.map((one) => [one.message, one.inner_error?.message].filter(Boolean).join(": ")).filter(Boolean);
+    return details?.length ? details.join(", ") : error?.message;
+  } catch {
+    return answer.slice(0, 200);
+  }
 }

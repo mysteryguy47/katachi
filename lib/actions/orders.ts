@@ -5,11 +5,12 @@ import { z } from "zod";
 import { db, hasDatabase } from "@/lib/db";
 import { orders, orderStatusEnum, type OrderStatus } from "@/lib/db/schema";
 import { getSessionUser, isAdminRequest } from "@/lib/auth/session";
-import { emailsOn, ownerEmail } from "@/lib/email/send";
+import { emailsOn } from "@/lib/email/send";
 import { sendAgain, sendOrderEmails, sendShippedEmail, sendTestEmail } from "@/lib/orders/emails";
 import { getOrderForOwner, getUnsettled, moveOrder } from "@/lib/orders/orders";
 import { settle } from "@/lib/orders/settle";
 import { trackingSchema, type Tracking } from "@/lib/orders/tracking";
+import { ownerEmails } from "@/lib/owners";
 import { SITE } from "@/lib/site";
 import { findPayment, openPayment, paymentsOpen, ZohoRefusal } from "@/lib/zoho/payments";
 import { change, Refusal, type Result } from "./change";
@@ -83,17 +84,18 @@ export async function findLatePayments() {
 /** How a test of one of the shop's connections went. */
 export type Trial = { ok: true; message: string; link?: { text: string; href: string } } | { ok: false; message: string };
 
-/** Sends the owner a test, and says exactly what went wrong if it fails. */
+/** Sends everyone who runs the shop a test, and says exactly what went wrong if it fails. */
 export async function sendTest(): Promise<Trial> {
   return change(async () => {
-    const to = ownerEmail || (await getSessionUser())?.email;
-    if (!emailsOn || !to) throw new Refusal("Emails aren’t set up yet.");
-    try {
-      await sendTestEmail(to);
-    } catch (error) {
-      throw new Refusal(error instanceof Error ? error.message : "It didn’t go out.");
+    const me = (await getSessionUser())?.email;
+    const people = ownerEmails.length || !me ? ownerEmails : [me];
+    if (!emailsOn || !people.length) throw new Refusal("Emails aren’t set up yet.");
+    const missed = await sendTestEmail(people);
+    const reached = people.filter((to) => !missed.some((one) => one.to === to)).join(" and ");
+    if (missed.length) {
+      throw new Refusal([reached && `Sent to ${reached}.`, ...missed.map(({ to, why }) => `It couldn’t go to ${to}. ${why}`)].filter(Boolean).join(" "));
     }
-    return { message: `Sent to ${to}. If it isn’t there in a minute, look in spam.` };
+    return { message: `Sent to ${reached}. If it isn’t there in a minute, look in spam.` };
   });
 }
 

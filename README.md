@@ -31,7 +31,12 @@ checkout say they aren't open yet.
 
 ## Making someone an admin
 
-They sign in on the site with Google once. Then, in Neon's SQL editor:
+Add their address to `OWNER_EMAIL` on Vercel, with a comma after the one before,
+and redeploy. They hear about new orders from then on, and can open `/admin` by
+signing in with Google. Take the address out again, and both stop.
+
+Someone who should have the admin without the emails signs in on the site with
+Google once. Then, in Neon's SQL editor:
 
 ```sql
 update users set is_admin = true where email = 'them@example.com';

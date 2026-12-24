@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { ownerEmails } from "@/lib/owners";
 import { SIGNED_IN_COOKIE } from "./signed-in";
 
 const SESSION_COOKIE = "katachi_session";
@@ -79,7 +80,8 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const user = (await findUser(who.uid)) ?? (await saveUser(who));
   // Anyone can open an account with someone else's address and a password.
   // Google has checked it's really theirs, so the admin asks for that.
-  const isAdmin = user.isAdmin && who.email_verified === true;
+  const runsTheShop = user.isAdmin || ownerEmails.includes(who.email?.toLowerCase() ?? "");
+  const isAdmin = runsTheShop && who.email_verified === true;
   return { id: user.id, email: user.email, name: user.displayName, isAdmin };
 });
 
