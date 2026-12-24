@@ -124,7 +124,8 @@ export function DetailsForm({ known, lines, totalPaise, notice }: Props) {
         {paying ? "Taking you to pay…" : `Pay ${formatINR(totalPaise)}`}
       </Button>
       <p className="mt-5 max-w-md text-sm leading-relaxed text-ink-faint">
-        You&rsquo;ll pay on Zoho Payments&rsquo; own page, so we never see your card or bank details.
+        You&rsquo;ll pay on Zoho Payments&rsquo; own page, where our name shows as BlackMonkey. We never see your card or
+        bank details.
       </p>
       <div className="mt-8 max-w-md border-t border-line pt-6 text-sm leading-relaxed text-ink-soft">
         <p>
