@@ -11,7 +11,7 @@ import { getOrderForOwner, getUnsettled, moveOrder } from "@/lib/orders/orders";
 import { settle } from "@/lib/orders/settle";
 import { trackingSchema, type Tracking } from "@/lib/orders/tracking";
 import { SITE } from "@/lib/site";
-import { openPayment, paymentsOpen, ZohoRefusal } from "@/lib/zoho/payments";
+import { findPayment, openPayment, paymentsOpen, ZohoRefusal } from "@/lib/zoho/payments";
 import { change, Refusal, type Result } from "./change";
 
 const id = z.uuid();
@@ -97,27 +97,38 @@ export async function sendTest(): Promise<Trial> {
   });
 }
 
-/** Opens a payment the way a customer would. Nobody pays it, so it closes by itself. */
+/**
+ * Opens a payment the way a customer would, and asks what became of it, which
+ * needs a permission of its own. Nobody pays it, so it closes by itself.
+ */
 export async function tryPayment(): Promise<Trial> {
   return change(async () => {
     if (!paymentsOpen) throw new Refusal("Payments aren’t set up yet.");
+    let opened: Awaited<ReturnType<typeof openPayment>> | undefined;
     try {
-      const { url } = await openPayment({
+      opened = await openPayment({
         orderNumber: "TEST",
         amountPaise: 100,
-        description: "Katachi: a test",
+        description: "Katachi order of 1 test",
         customer: { name: SITE.name, email: SITE.email },
         backTo: `${SITE.url}/admin`,
       });
-      return { message: "It works. Zoho opened a payment, so customers can pay.", link: { text: "See the page they’ll pay on", href: url } };
+      await findPayment(opened.id);
     } catch (error) {
       if (!(error instanceof ZohoRefusal)) throw new Refusal("We couldn’t reach Zoho just now. Try again in a minute.");
-      const said = error.said.replace(/\.$/, "");
+      const said = `It said: “${error.said.replace(/\.$/, "")}”.`;
+      if (error.about === "keys") {
+        throw new Refusal(`Zoho didn’t accept the keys. ${said} Check that the client ID, client secret and refresh token belong together.`);
+      }
       throw new Refusal(
-        error.about === "keys"
-          ? `Zoho didn’t accept the keys. It said: ${said}. Check that the client ID, client secret and refresh token belong together.`
-          : `Zoho accepted the keys, but wouldn’t open a payment. It said: ${said}. Check the account ID.`,
+        opened
+          ? `Zoho opened a payment, but won’t tell us whether it’s been paid. ${said} The refresh token may only cover opening payments, not reading them.`
+          : `Zoho accepted the keys, but wouldn’t open a payment. ${said} If that’s about access, check the account ID.`,
       );
     }
+    return {
+      message: "It works. Zoho opened a payment and told us how it’s going, so customers can pay.",
+      link: { text: "See the page they’ll pay on", href: opened.url },
+    };
   });
 }

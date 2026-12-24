@@ -25,6 +25,7 @@ export const paymentsAreTests = process.env.ZOHO_PAYMENTS_SANDBOX === "true";
 
 const HOST = paymentsAreTests ? "https://paymentssandbox.zoho.in" : "https://payments.zoho.in";
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 
 /** Zoho answered, and said no: to our keys, or to what we asked for with them. */
 export class ZohoRefusal extends Error {
@@ -43,8 +44,12 @@ let asking: Promise<Token> | undefined;
 const keys = [accountId, clientId, clientSecret, refreshToken].join();
 const tokenName = `zoho ${createHash("sha256").update(keys).digest("hex").slice(0, 16)}`;
 
-const isGood = (token: Token | undefined, refused?: Token): token is Token =>
-  token !== undefined && token.value !== refused?.value && token.expiresAt.getTime() > Date.now() + MINUTE;
+function isGood(token: Token | undefined, refused?: Token): token is Token {
+  if (!token || token.value === refused?.value) return false;
+  const left = token.expiresAt.getTime() - Date.now();
+  // None lasts longer than an hour, so one that says it does was written down wrongly.
+  return left > MINUTE && left <= HOUR + MINUTE;
+}
 
 /**
  * A token lasts an hour, and Zoho gives out only ten in ten minutes. So every
@@ -75,10 +80,9 @@ async function newToken(): Promise<Token> {
   });
   const data = await response.json().catch(() => null);
   if (!data?.access_token) throw new ZohoRefusal("keys", data?.error_description ?? data?.error ?? `status ${response.status}`);
-  const token = {
-    value: String(data.access_token),
-    expiresAt: new Date(Date.now() + (Number(data.expires_in) || 3600) * 1000),
-  };
+  // Its guide counts the hour in seconds, but it really answers 3600000. An hour is the most it can be.
+  const seconds = Math.min(Number(data.expires_in) || 3600, 3600);
+  const token = { value: String(data.access_token), expiresAt: new Date(Date.now() + seconds * 1000) };
   await db.insert(tokens).values({ name: tokenName, ...token }).onConflictDoUpdate({ target: tokens.name, set: token });
   return token;
 }
@@ -117,32 +121,54 @@ type NewPayment = {
   amountPaise: number;
   /** Shown to the shopper on Zoho's page, and to the owner in its dashboard. */
   description: string;
-  customer: { name: string; email: string; phone?: string };
+  /** Only saves the shopper typing it again on Zoho's page. */
+  customer?: { name: string; email: string; phone?: string };
   /** Where Zoho sends the shopper afterwards, however it went. */
   backTo: string;
 };
 
+/**
+ * Zoho turns a whole payment away over one character it dislikes, such as "×",
+ * and doesn't say which it takes. Letters, digits and spaces always pass.
+ */
+export const plain = (text: string) =>
+  text.normalize("NFKD").replace(/\p{M}+/gu, "").replace(/[^A-Za-z0-9]+/g, " ").trim();
+
 /** Opens a payment, and says where the shopper goes to pay it. It stays open for fifteen minutes. */
-export async function openPayment({ orderNumber, amountPaise, description, customer, backTo }: NewPayment) {
+export async function openPayment(payment: NewPayment) {
+  try {
+    return await open(payment);
+  } catch (error) {
+    if (!(error instanceof ZohoRefusal) || error.about !== "request") throw error;
+    // Nobody should be kept from paying by how their name or email is written, so ask for no more than Zoho needs.
+    console.error("Zoho refused a payment, so we're asking again without the customer's details:", error.said);
+    return open({ ...payment, description: "Katachi order", customer: undefined });
+  }
+}
+
+async function open({ orderNumber, amountPaise, description, customer, backTo }: NewPayment) {
+  const about = plain(description);
+  const name = plain(customer?.name ?? "");
   const { payments_session: session } = await zoho<{ payments_session?: Session }>("paymentsessions", {
     amount: amountPaise / 100,
     currency: "INR",
-    description,
+    description: about,
     reference_number: orderNumber,
     // A mistyped card can be tried again without leaving the page.
     max_retry_count: 3,
     configurations: {
       hosted_checkout_parameters: {
-        description,
-        ...customer,
-        ...(customer.phone && { phone_country_code: "IN" }),
+        description: about,
+        ...(name && { name }),
+        ...(customer && { email: customer.email }),
+        ...(customer?.phone && { phone: customer.phone, phone_country_code: "IN" }),
         success_url: backTo,
         failure_url: backTo,
       },
     },
   });
   if (!session?.payments_session_id || !session.access_key) throw new ZohoRefusal("request", "it opened no payment page");
-  return { id: session.payments_session_id, url: `${HOST}/hostedcheckout/${encodeURIComponent(session.access_key)}` };
+  return { id: String(session.payments_session_id), url: `${HOST}/hostedcheckout/${encodeURIComponent(session.access_key)}` };
 }
 
 export type Payment = { state: "paid"; id: string | null } | { state: "waiting" | "unpaid" };

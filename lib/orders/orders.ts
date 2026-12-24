@@ -6,7 +6,7 @@ import { orderItems, orders, orderStatusEnum, type Order, type OrderStatus } fro
 import { getProductsByIds, isId } from "@/lib/data/products";
 import { priceAt } from "@/lib/sale";
 import { gstIncluded, photosOf } from "@/lib/utils";
-import { openPayment } from "@/lib/zoho/payments";
+import { openPayment, plain } from "@/lib/zoho/payments";
 import type { Details } from "./details";
 import { BACK, NEXT, returnsStock } from "./status";
 import type { Tracking } from "./tracking";
@@ -65,7 +65,7 @@ export async function placeOrder({ userId, details, wanted, shownTotalPaise, ori
   const payment = await openPayment({
     orderNumber,
     amountPaise: totalPaise,
-    description: `Katachi: ${lines.map(({ product, qty }) => `${product.name} × ${qty}`).join(", ")}`.slice(0, 200),
+    description: `Katachi order of ${lines.map(({ product, qty }) => `${qty} ${plain(product.name) || "lamp"}`).join(" and ")}`.slice(0, 200),
     customer: { name: details.fullName, email: details.email, phone: details.phone },
     backTo: `${origin}/api/orders/${orderNumber}/back`,
   });
